@@ -13,12 +13,29 @@
     />
     <meta name="theme-color" content="#050810" />
     <script src="https://cdn.jsdelivr.net/npm/eruda"></script>
-    <script src="js/index.js" defer></script>
     <script>
       eruda.init();
     </script>
     <title>Reactor · Automação de eventos Android</title>
-    <link rel="stylesheet" href="css/index.css" />
+
+    <link rel="stylesheet" href="src/assets/css/tokens.css" />
+    <link rel="stylesheet" href="src/assets/css/base.css" />
+    <link rel="stylesheet" href="src/assets/css/layout.css" />
+    <link rel="stylesheet" href="src/assets/css/animations.css" />
+    <link rel="stylesheet" href="src/assets/css/components.css" />
+
+    <link rel="stylesheet" href="src/features/dashboard/dashboard.css" />
+    <link rel="stylesheet" href="src/features/rules/rules.css" />
+    <link
+      rel="stylesheet"
+      href="src/features/rules/rule-dialog/rule-dialog.css"
+    />
+    <link rel="stylesheet" href="src/features/providers/providers.css" />
+    <link rel="stylesheet" href="src/features/settings/settings.css" />
+
+    <link rel="stylesheet" href="src/assets/css/utilities.css" />
+
+    <script type="module" src="src/main.js"></script>
   </head>
   <body>
     <div class="app">
@@ -27,7 +44,7 @@
           <div class="brand">
             <span class="brand-mark">
               <img
-                src="assets/logo.webp"
+                src="src/assets/icons/logo.webp"
                 alt="Logo Reactor"
                 class="logo-img"
                 onerror="
@@ -38,14 +55,18 @@
             </span>
             <span class="brand-text">
               <span class="brand-word">REACTOR</span>
-              <p class="tagline">Reaja a eventos do Android em tempo real.</p>
+              <p class="tagline" data-i18n="app.tagline">
+                Reaja a eventos do Android em tempo real.
+              </p>
             </span>
           </div>
           <div class="card power">
             <div class="led off" id="master-led"></div>
             <div class="power-info">
-              <strong>Monitor do Reactor</strong>
-              <span id="master-state">Nenhum evento está sendo observado.</span>
+              <strong data-i18n="monitor.title">Monitor do Reactor</strong>
+              <span id="master-state" data-i18n="monitor.inactive"
+                >Nenhum evento está sendo observado.</span
+              >
             </div>
             <label class="switch">
               <input type="checkbox" id="master-switch" />
@@ -56,93 +77,20 @@
         </div>
         <nav class="card tabs" id="tab-bar">
           <button class="tab active" type="button" data-page="dashboard">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              class="lucide lucide-layout-dashboard-icon lucide-layout-dashboard"
-            >
-              <rect width="7" height="9" x="3" y="3" rx="1" />
-              <rect width="7" height="5" x="14" y="3" rx="1" />
-              <rect width="7" height="9" x="14" y="12" rx="1" />
-              <rect width="7" height="5" x="3" y="16" rx="1" />
-            </svg>
-            <span>Painel</span>
+            <svg data-icon="dashboard"></svg>
+            <span data-i18n="nav.dashboard">Painel</span>
           </button>
           <button class="tab" type="button" data-page="rules">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              class="lucide lucide-zap-icon lucide-zap"
-            >
-              <path
-                d="M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z"
-              />
-            </svg>
-            <span>Regras</span>
+            <svg data-icon="zap"></svg>
+            <span data-i18n="nav.rules">Regras</span>
           </button>
           <button class="tab" type="button" data-page="providers">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              class="lucide lucide-cpu-icon lucide-cpu"
-            >
-              <path d="M12 20v2" />
-              <path d="M12 2v2" />
-              <path d="M17 20v2" />
-              <path d="M17 2v2" />
-              <path d="M2 12h2" />
-              <path d="M2 17h2" />
-              <path d="M2 7h2" />
-              <path d="M20 12h2" />
-              <path d="M20 17h2" />
-              <path d="M20 7h2" />
-              <path d="M7 20v2" />
-              <path d="M7 2v2" />
-              <rect x="4" y="4" width="16" height="16" rx="2" />
-              <rect x="8" y="8" width="8" height="8" rx="1" />
-            </svg>
-            <span>Providers</span>
+            <svg data-icon="cpu"></svg>
+            <span data-i18n="nav.providers">Providers</span>
           </button>
           <button class="tab" type="button" data-page="settings">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              class="lucide lucide-settings-icon lucide-settings"
-            >
-              <path
-                d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"
-              />
-              <circle cx="12" cy="12" r="3" />
-            </svg>
-            <span>Config</span>
+            <svg data-icon="settings"></svg>
+            <span data-i18n="nav.settings">Config</span>
           </button>
         </nav>
       </header>
@@ -151,9 +99,9 @@
         <section class="page" id="page-dashboard" data-page="dashboard">
           <div class="page-head">
             <div class="page-head-top">
-              <h2>Painel</h2>
+              <h2 data-i18n="dashboard.title">Painel</h2>
             </div>
-            <p class="page-sub">
+            <p class="page-sub" data-i18n="dashboard.subtitle">
               Visão geral das suas automações e do estado do monitor.
             </p>
           </div>
@@ -161,149 +109,105 @@
           <ul class="stat-grid">
             <li class="card stat-card">
               <div class="stat-card-top">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.8"
-                  stroke-linecap="round"
-                >
-                  <path d="M4 6h16M4 12h16M4 18h10" />
-                </svg>
-                <span>Regras</span>
+                <svg data-icon="lines"></svg>
+                <span data-i18n="dashboard.stats.rules">Regras</span>
               </div>
               <div class="stat-value" id="stat-rules-active">0/0</div>
-              <div class="stat-label">Regras ativas</div>
+              <div class="stat-label" data-i18n="dashboard.stats.rulesLabel">
+                Regras ativas
+              </div>
             </li>
             <li class="card stat-card">
               <div class="stat-card-top">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.8"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="M12 20v-6M6 20v-3M18 20v-9" />
-                  <circle cx="12" cy="6" r="2" />
-                </svg>
-                <span>Providers</span>
+                <svg data-icon="server"></svg>
+                <span data-i18n="dashboard.stats.providers">Providers</span>
               </div>
               <div class="stat-value" id="stat-providers-active">0/0</div>
-              <div class="stat-label">Fontes de evento ativas</div>
+              <div
+                class="stat-label"
+                data-i18n="dashboard.stats.providersLabel"
+              >
+                Fontes de evento ativas
+              </div>
             </li>
             <li class="card stat-card">
               <div class="stat-card-top">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.8"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="M13 2 4.5 13.5H11l-1 8.5 8.5-11.5H12z" />
-                </svg>
-                <span>Execuções</span>
+                <svg data-icon="bolt"></svg>
+                <span data-i18n="dashboard.stats.executions">Execuções</span>
               </div>
               <div class="stat-value" id="stat-rules-executed">0</div>
-              <div class="stat-label">Regras executadas</div>
+              <div
+                class="stat-label"
+                data-i18n="dashboard.stats.executionsLabel"
+              >
+                Regras executadas
+              </div>
             </li>
             <li class="card stat-card">
               <div class="stat-card-top">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.8"
-                  stroke-linecap="round"
+                <svg data-icon="clock"></svg>
+                <span data-i18n="dashboard.stats.uptime"
+                  >Tempo de execução</span
                 >
-                  <circle cx="12" cy="12" r="8" />
-                  <path d="M12 8v4l3 2" />
-                </svg>
-                <span>Tempo de execução</span>
               </div>
               <div class="stat-value" id="stat-monitor-uptime">--</div>
-              <div class="stat-label">Desde que o monitor iniciou</div>
+              <div class="stat-label" data-i18n="dashboard.stats.uptimeLabel">
+                Desde que o monitor iniciou
+              </div>
             </li>
           </ul>
 
           <section class="flow-diagram">
-            <h3 class="section-label">Fluxo de execução</h3>
+            <h3 class="section-label" data-i18n="dashboard.flow.title">
+              Fluxo de execução
+            </h3>
             <ol class="flow-pipeline" id="flow-track">
               <li class="flow-step">
                 <div class="flow-step-icon">
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.8"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <path d="M4 11a9 9 0 0 1 9 9" />
-                    <path d="M4 4a16 16 0 0 1 16 16" />
-                    <circle cx="5" cy="19" r="1" />
-                  </svg>
+                  <svg data-icon="signal"></svg>
                 </div>
                 <div class="flow-step-body">
-                  <strong>Provider</strong>
-                  <span>Teclado, apps, notificações, clipboard e mais</span>
+                  <strong data-i18n="dashboard.flow.provider.title"
+                    >Provider</strong
+                  >
+                  <span data-i18n="dashboard.flow.provider.desc"
+                    >Teclado, apps, notificações, clipboard e mais</span
+                  >
                 </div>
               </li>
               <li class="flow-step">
                 <div class="flow-step-icon">
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.8"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
-                  </svg>
+                  <svg data-icon="activity"></svg>
                 </div>
                 <div class="flow-step-body">
-                  <strong>Evento</strong>
-                  <span>Texto digitado, app aberto, notificação e mais</span>
+                  <strong data-i18n="dashboard.flow.event.title">Evento</strong>
+                  <span data-i18n="dashboard.flow.event.desc"
+                    >Texto digitado, app aberto, notificação e mais</span
+                  >
                 </div>
               </li>
               <li class="flow-step">
                 <div class="flow-step-icon">
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.8"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z" />
-                  </svg>
+                  <svg data-icon="filter"></svg>
                 </div>
                 <div class="flow-step-body">
-                  <strong>Condições</strong>
-                  <span>Contém, termina com, regex e mais</span>
+                  <strong data-i18n="dashboard.flow.conditions.title"
+                    >Condições</strong
+                  >
+                  <span data-i18n="dashboard.flow.conditions.desc"
+                    >Contém, termina com, regex e mais</span
+                  >
                 </div>
               </li>
               <li class="flow-step">
                 <div class="flow-step-icon">
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.8"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <path d="M13 2 4.5 13.5H11l-1 8.5 8.5-11.5H12z" />
-                  </svg>
+                  <svg data-icon="bolt"></svg>
                 </div>
                 <div class="flow-step-body">
-                  <strong>Ações</strong>
-                  <span
+                  <strong data-i18n="dashboard.flow.actions.title"
+                    >Ações</strong
+                  >
+                  <span data-i18n="dashboard.flow.actions.desc"
                     >Substitui texto, abre app, executa tarefa, IA e mais</span
                   >
                 </div>
@@ -312,13 +216,17 @@
           </section>
 
           <section class="section">
-            <h3 class="section-label">Como começar</h3>
+            <h3 class="section-label" data-i18n="dashboard.steps.title">
+              Como começar
+            </h3>
             <ol class="steps">
               <li class="step">
                 <span class="step-n">1</span>
                 <div class="step-body">
-                  <strong>Ative um provider</strong>
-                  <span
+                  <strong data-i18n="dashboard.steps.step1.title"
+                    >Ative um provider</strong
+                  >
+                  <span data-i18n="dashboard.steps.step1.desc"
                     >Escolha as fontes de evento que o Reactor deve
                     observar.</span
                   >
@@ -327,8 +235,10 @@
               <li class="step">
                 <span class="step-n">2</span>
                 <div class="step-body">
-                  <strong>Crie uma regra</strong>
-                  <span
+                  <strong data-i18n="dashboard.steps.step2.title"
+                    >Crie uma regra</strong
+                  >
+                  <span data-i18n="dashboard.steps.step2.desc"
                     >Defina o evento, as condições e as ações que serão
                     executadas.</span
                   >
@@ -337,8 +247,10 @@
               <li class="step">
                 <span class="step-n">3</span>
                 <div class="step-body">
-                  <strong>Ligue o monitor</strong>
-                  <span
+                  <strong data-i18n="dashboard.steps.step3.title"
+                    >Ligue o monitor</strong
+                  >
+                  <span data-i18n="dashboard.steps.step3.desc"
                     >Com o monitor ativo suas regras reagem
                     instantaneamente.</span
                   >
@@ -351,25 +263,15 @@
         <section class="page" id="page-rules" data-page="rules" hidden>
           <div class="page-head">
             <div class="page-head-top">
-              <h2>Regras</h2>
+              <h2 data-i18n="rules.title">Regras</h2>
               <div class="page-head-actions">
                 <button class="btn-header-add" type="button" id="add-rule-btn">
-                  <svg
-                    viewBox="0 0 24 24"
-                    width="14"
-                    height="14"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                  >
-                    <path d="M12 5v14M5 12h14" />
-                  </svg>
-                  <span>Nova Regra</span>
+                  <svg data-icon="plus"></svg>
+                  <span data-i18n="rules.addButton">Nova Regra</span>
                 </button>
               </div>
             </div>
-            <p class="page-sub">
+            <p class="page-sub" data-i18n="rules.subtitle">
               Evento, condições e ações — tudo em um lugar.
             </p>
             <div class="page-stats">
@@ -391,17 +293,7 @@
                   title="Lista"
                   aria-label="Visualização em lista"
                 >
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.9"
-                    stroke-linecap="round"
-                  >
-                    <path
-                      d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"
-                    />
-                  </svg>
+                  <svg data-icon="list"></svg>
                 </button>
                 <button
                   class="view-switch-btn active"
@@ -410,18 +302,7 @@
                   title="Grupos"
                   aria-label="Visualização agrupada por provider"
                 >
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.8"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <path
-                      d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"
-                    />
-                  </svg>
+                  <svg data-icon="folder"></svg>
                 </button>
                 <button
                   class="view-switch-btn"
@@ -430,37 +311,18 @@
                   title="Compacto"
                   aria-label="Visualização compacta"
                 >
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.9"
-                    stroke-linecap="round"
-                  >
-                    <path d="M4 5h16M4 10h16M4 15h16M4 20h16" />
-                  </svg>
+                  <svg data-icon="rows"></svg>
                 </button>
               </div>
             </div>
             <div class="card search-filter-card" id="rule-search-filter">
               <div class="search-filter-bar">
-                <svg
-                  viewBox="0 0 24 24"
-                  width="15"
-                  height="15"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.9"
-                  stroke-linecap="round"
-                  aria-hidden="true"
-                >
-                  <circle cx="11" cy="11" r="7" />
-                  <path d="m20 20-3.2-3.2" />
-                </svg>
+                <svg data-icon="search"></svg>
                 <input
                   type="text"
                   id="rule-search-input"
                   placeholder="Buscar regras…"
+                  data-i18n-placeholder="rules.searchPlaceholder"
                   autocomplete="off"
                 />
                 <span class="search-filter-divider"></span>
@@ -472,18 +334,7 @@
                   aria-controls="rule-filter-panel"
                   aria-label="Filtros"
                 >
-                  <svg
-                    viewBox="0 0 24 24"
-                    width="15"
-                    height="15"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.9"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z" />
-                  </svg>
+                  <svg data-icon="filter"></svg>
                   <span
                     class="filter-toggle-dot"
                     id="rule-filter-dot"
@@ -495,13 +346,19 @@
                 <div class="filter-panel-inner">
                   <div class="filter-grid">
                     <div class="field-block">
-                      <label class="block-label" for="rule-filter-provider"
+                      <label
+                        class="block-label"
+                        for="rule-filter-provider"
+                        data-i18n="rules.filters.provider"
                         >Provider</label
                       >
                       <select id="rule-filter-provider"></select>
                     </div>
                     <div class="field-block">
-                      <label class="block-label" for="rule-filter-status"
+                      <label
+                        class="block-label"
+                        for="rule-filter-status"
+                        data-i18n="rules.filters.status"
                         >Status</label
                       >
                       <select id="rule-filter-status"></select>
@@ -512,18 +369,8 @@
                     class="btn btn-ghost filter-clear-btn"
                     id="rule-filter-clear"
                   >
-                    <svg
-                      viewBox="0 0 24 24"
-                      width="12"
-                      height="12"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.8"
-                      stroke-linecap="round"
-                    >
-                      <path d="M18 6 6 18M6 6l12 12" />
-                    </svg>
-                    Limpar filtros
+                    <svg data-icon="close"></svg>
+                    <span data-i18n="rules.filters.clear">Limpar filtros</span>
                   </button>
                 </div>
               </div>
@@ -538,9 +385,9 @@
         <section class="page" id="page-providers" data-page="providers" hidden>
           <div class="page-head">
             <div class="page-head-top">
-              <h2>Providers</h2>
+              <h2 data-i18n="providers.title">Providers</h2>
             </div>
-            <p class="page-sub">
+            <p class="page-sub" data-i18n="providers.subtitle">
               Fontes de evento do sistema que alimentam suas regras.
             </p>
             <div class="page-stats">
@@ -560,38 +407,53 @@
         <section class="page" id="page-settings" data-page="settings" hidden>
           <div class="page-head">
             <div class="page-head-top">
-              <h2>Configurações</h2>
+              <h2 data-i18n="settings.title">Configurações</h2>
             </div>
-            <p class="page-sub">
+            <p class="page-sub" data-i18n="settings.subtitle">
               Preferências, IA, backup e informações do app.
             </p>
           </div>
 
           <section class="section">
-            <h3 class="section-label">Geral</h3>
+            <h3 class="section-label" data-i18n="settings.sections.general">
+              Geral
+            </h3>
             <div class="card settings-card">
               <div class="field-row">
-                <label for="theme-select">Tema</label>
+                <label for="theme-select" data-i18n="settings.theme.label"
+                  >Tema</label
+                >
                 <select id="theme-select">
-                  <option value="dark">Escuro</option>
-                  <option value="light">Claro</option>
+                  <option value="dark" data-i18n="settings.theme.dark">
+                    Escuro
+                  </option>
+                  <option value="light" data-i18n="settings.theme.light">
+                    Claro
+                  </option>
                 </select>
               </div>
               <div class="field-row">
-                <label for="lang-select">Idioma</label>
+                <label for="lang-select" data-i18n="settings.language.label"
+                  >Idioma</label
+                >
                 <select id="lang-select">
                   <option value="pt">Português</option>
                   <option value="en">English</option>
+                  <option value="es">Español</option>
                 </select>
               </div>
             </div>
           </section>
 
           <section class="section">
-            <h3 class="section-label">IA · Gemini</h3>
+            <h3 class="section-label" data-i18n="settings.sections.ai">
+              IA · Gemini
+            </h3>
             <div class="card settings-card">
               <div class="field-row">
-                <label for="gemini-model-select">Modelo</label>
+                <label for="gemini-model-select" data-i18n="settings.ai.model"
+                  >Modelo</label
+                >
                 <select id="gemini-model-select">
                   <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
                   <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
@@ -599,14 +461,16 @@
                 </select>
               </div>
               <div class="field-row">
-                <label for="gemini-api-key-input">Chave API</label>
+                <label for="gemini-api-key-input" data-i18n="settings.ai.apiKey"
+                  >Chave API</label
+                >
                 <input
                   type="text"
                   id="gemini-api-key-input"
                   placeholder="AIza..."
                 />
               </div>
-              <p class="hint">
+              <p class="hint" data-i18n="settings.ai.apiKeyHint">
                 A chave fica salva apenas neste dispositivo, no armazenamento
                 local.
               </p>
@@ -615,13 +479,16 @@
           </section>
 
           <section class="section">
-            <h3 class="section-label">Backup</h3>
+            <h3 class="section-label" data-i18n="settings.sections.backup">
+              Backup
+            </h3>
             <div class="card settings-card">
               <div class="backup-row">
                 <button
                   class="btn btn-ghost"
                   type="button"
                   id="export-config-btn"
+                  data-i18n="settings.backup.export"
                 >
                   Exportar configuração
                 </button>
@@ -629,6 +496,7 @@
                   class="btn btn-ghost"
                   type="button"
                   id="import-config-btn"
+                  data-i18n="settings.backup.import"
                 >
                   Importar configuração
                 </button>
@@ -643,17 +511,23 @@
           </section>
 
           <section class="section">
-            <h3 class="section-label">Registro e logs</h3>
+            <h3 class="section-label" data-i18n="settings.sections.logging">
+              Registro e logs
+            </h3>
             <div class="card settings-card">
               <div class="field-row">
-                <label for="file-logging-toggle">Gerar logs</label>
+                <label
+                  for="file-logging-toggle"
+                  data-i18n="settings.logging.label"
+                  >Gerar logs</label
+                >
                 <label class="switch sm">
                   <input type="checkbox" id="file-logging-toggle" />
                   <span class="track"></span>
                   <span class="knob"></span>
                 </label>
               </div>
-              <p class="hint">
+              <p class="hint" data-i18n="settings.logging.hint">
                 Grava eventos e erros do Reactor em um arquivo de texto na pasta
                 de dados, para ajudar a investigar problemas. Quando desativado,
                 nada é registrado.
@@ -662,14 +536,20 @@
           </section>
 
           <section class="section">
-            <h3 class="section-label">Sobre</h3>
+            <h3 class="section-label" data-i18n="settings.sections.about">
+              Sobre
+            </h3>
             <div class="card settings-card">
               <div class="about-line">
-                <span class="about-label">Versão</span>
+                <span class="about-label" data-i18n="settings.about.version"
+                  >Versão</span
+                >
                 <span class="about-value">1.0.0</span>
               </div>
               <div class="about-line">
-                <span class="about-label">Créditos</span>
+                <span class="about-label" data-i18n="settings.about.credits"
+                  >Créditos</span
+                >
                 <span class="about-value">x-mrrobot-x</span>
               </div>
             </div>

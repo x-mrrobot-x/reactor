@@ -1,0 +1,347 @@
+{
+  "app": {
+    "title": "REACTOR",
+    "tagline": "React to Android events in real time."
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "rules": "Rules",
+    "providers": "Providers",
+    "settings": "Settings"
+  },
+  "monitor": {
+    "title": "Reactor Monitor",
+    "active": "Reacting to events in real time.",
+    "inactive": "No events are being watched."
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "subtitle": "Overview of your automations and the monitor's state.",
+    "stats": {
+      "rules": "Rules",
+      "rulesLabel": "Active rules",
+      "providers": "Providers",
+      "providersLabel": "Active event sources",
+      "executions": "Executions",
+      "executionsLabel": "Rules executed",
+      "uptime": "Uptime",
+      "uptimeLabel": "Since the monitor started"
+    },
+    "flow": {
+      "title": "Execution flow",
+      "provider": {
+        "title": "Provider",
+        "desc": "Keyboard, apps, notifications, clipboard and more"
+      },
+      "event": {
+        "title": "Event",
+        "desc": "Typed text, app opened, notification and more"
+      },
+      "conditions": {
+        "title": "Conditions",
+        "desc": "Contains, ends with, regex and more"
+      },
+      "actions": {
+        "title": "Actions",
+        "desc": "Replace text, open app, run task, AI and more"
+      }
+    },
+    "steps": {
+      "title": "Getting started",
+      "step1": {
+        "title": "Enable a provider",
+        "desc": "Choose the event sources Reactor should watch."
+      },
+      "step2": {
+        "title": "Create a rule",
+        "desc": "Define the event, conditions and actions to run."
+      },
+      "step3": {
+        "title": "Turn on the monitor",
+        "desc": "With the monitor active your rules react instantly."
+      }
+    }
+  },
+  "rules": {
+    "title": "Rules",
+    "subtitle": "Event, conditions and actions — all in one place.",
+    "addButton": "New Rule",
+    "searchPlaceholder": "Search rules…",
+    "count": "{{count}} rule",
+    "count_plural": "{{count}} rules",
+    "duplicateSuffix": " (copy)",
+    "activeCount": "{{count}} active",
+    "activeCount_plural": "{{count}} active",
+    "filters": {
+      "provider": "Provider",
+      "status": "Status",
+      "all": "All",
+      "active": "Active",
+      "inactive": "Inactive",
+      "clear": "Clear filters"
+    },
+    "view": {
+      "list": "List",
+      "grouped": "Groups",
+      "compact": "Compact"
+    },
+    "empty": {
+      "none": "No rules created yet.",
+      "search": "No rules found for this search.",
+      "filters": "No rules found for the applied filters.",
+      "searchAndFilters": "No rules found for this search and the applied filters."
+    },
+    "flow": {
+      "condition": "condition",
+      "condition_plural": "conditions",
+      "action": "action",
+      "action_plural": "actions"
+    },
+    "detail": {
+      "conditionsTitle": "Conditions ({{count}})",
+      "actionsTitle": "Actions ({{count}})",
+      "noConditions": "No conditions — always runs.",
+      "noActions": "No actions.",
+      "activate": "Activate rule",
+      "deactivate": "Deactivate rule",
+      "edit": "Edit",
+      "duplicate": "Duplicate",
+      "delete": "Delete",
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "confirmDelete": {
+      "title": "Delete rule?",
+      "text": "The rule “{{name}}” will be permanently removed. This action cannot be undone.",
+      "confirm": "Delete"
+    },
+    "toast": {
+      "created": "Rule created",
+      "updated": "Rule updated",
+      "deleted": "Rule deleted",
+      "duplicated": "Rule duplicated",
+      "activated": "Rule activated",
+      "deactivated": "Rule deactivated",
+      "notFound": "Rule not found"
+    }
+  },
+  "providers": {
+    "title": "Providers",
+    "subtitle": "System event sources that power your rules.",
+    "activeCount": "{{active}} of {{total}} active",
+    "activeCount_plural": "{{active}} of {{total}} active",
+    "live": "watching",
+    "empty": "No providers available.",
+    "toast": {
+      "enabled": "{{name}} enabled",
+      "disabled": "{{name}} disabled",
+      "clipboardPermission": "Clipboard enabled, but without the \"Display over other apps\" permission background reads may fail. Enable it in Settings > Apps > Tasker > Special access."
+    },
+    "confirmActivate": {
+      "title": "Provider disabled",
+      "text": "For this rule to work, the \"{{name}}\" provider needs to be enabled. Enable it now?",
+      "cancel": "Not now",
+      "confirm": "Enable"
+    },
+    "keyboard": {
+      "name": "Keyboard",
+      "description": "Events related to typing"
+    },
+    "app": {
+      "name": "App",
+      "description": "Events related to apps"
+    },
+    "notification": {
+      "name": "Notification",
+      "description": "Notification events"
+    },
+    "clipboard": {
+      "name": "Clipboard",
+      "description": "Clipboard monitoring"
+    }
+  },
+  "events": {
+    "typed_text": "Text typed",
+    "app_opened": "App opened",
+    "notification_received": "Notification received",
+    "clipboard_changed": "Clipboard changed"
+  },
+  "variables": {
+    "trigger": "Trigger",
+    "input": "Typed Text",
+    "app_package": "App Package",
+    "app_name": "App Name",
+    "title": "Notification Title",
+    "body": "Notification Body",
+    "full_text": "Title + Body",
+    "text": "Copied Content",
+    "ai_result": "AI Result (previous action)",
+    "translate_result": "Translation Result (previous action)"
+  },
+  "variableExamples": {
+    "trigger": "@pix",
+    "input": "Can you send me the key ",
+    "app_package": "com.whatsapp",
+    "app_name": "WhatsApp",
+    "title": "John Smith",
+    "body": "Your payment has arrived?",
+    "full_text": "John Smith Your payment has arrived?",
+    "text": "https://...",
+    "ai_result": "AI-generated reply",
+    "translate_result": "Hola, ¿cómo estás?"
+  },
+  "actions": {
+    "text_replacer": "Text Replacer",
+    "clipboard": "Set Clipboard",
+    "run_task": "Run Task",
+    "open_url": "Open URL",
+    "notification": "Create Notification",
+    "search": "Search",
+    "open_app": "Open App",
+    "ai": "Process with AI",
+    "translate": "Translate"
+  },
+  "conditions": {
+    "operators": {
+      "match": "Equals",
+      "contains": "Contains",
+      "starts_with": "Starts with",
+      "ends_with": "Ends with",
+      "regex": "Regex"
+    }
+  },
+  "searchEngines": {
+    "google": "Google",
+    "bing": "Bing",
+    "duckduckgo": "DuckDuckGo",
+    "youtube": "YouTube"
+  },
+  "languages": {
+    "en": "English",
+    "es": "Spanish",
+    "fr": "French",
+    "de": "German",
+    "it": "Italian",
+    "pt": "Portuguese"
+  },
+  "ruleDialog": {
+    "titleNew": "New Rule",
+    "titleEdit": "Edit Rule",
+    "subtitle": "Event, conditions and actions for the rule",
+    "cancel": "Cancel",
+    "save": "Save",
+    "sections": {
+      "info": "Information",
+      "event": "Event",
+      "conditions": "Conditions",
+      "actions": "Actions"
+    },
+    "fields": {
+      "name": "Name",
+      "namePlaceholder": "Rule name",
+      "provider": "Provider",
+      "event": "Event",
+      "variable": "Variable",
+      "operator": "Operator",
+      "value": "Value",
+      "valuePlaceholder": "value",
+      "text": "Text",
+      "task": "Task",
+      "taskPlaceholder": "Task name in Tasker",
+      "package": "Package",
+      "packagePlaceholder": "com.example.app",
+      "inputVariable": "Input variable",
+      "systemInstructions": "System instructions",
+      "outputMode": "Output mode",
+      "language": "Language",
+      "engine": "Engine",
+      "query": "Query",
+      "url": "URL",
+      "title": "Title",
+      "message": "Message"
+    },
+    "addCondition": "Add condition",
+    "addAction": "Add action",
+    "removeCondition": "Remove condition",
+    "removeAction": "Remove action",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "close": "Close",
+    "noConditions": "No conditions — the rule will always run.",
+    "noActions": "No actions — add at least one for the rule to have any effect.",
+    "conditionN": "Condition {{n}}",
+    "hint": {
+      "textReplacer": "Use {trigger} to insert the recognized trigger text. The text typed before the trigger (input) is automatically kept before the replacement text.",
+      "outputReplace": "The result replaces the entire typed field.",
+      "outputExposeAi": "The result becomes available to the rule's next action through {ai_result}.",
+      "outputExposeTranslate": "The result becomes available to the rule's next action through {translate_result}.",
+      "geminiMissing": "Gemini API key not configured — this action will fail when triggered. Configure it under Settings > AI · Gemini.",
+      "noVariables": "No variables available"
+    },
+    "outputMode": {
+      "replaceField": "Replace field",
+      "exposeVariable": "Expose variable"
+    },
+    "toast": {
+      "nameRequired": "Enter a name for the rule",
+      "actionRequired": "Add at least one action",
+      "triggerRequired": "Enter the trigger text ('input' field condition with the 'Ends with' operator)",
+      "actionsRemoved": "{{count}} action removed for not being compatible with this event",
+      "actionsRemoved_plural": "{{count}} actions removed for not being compatible with this event"
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "subtitle": "Preferences, AI, backup and app information.",
+    "sections": {
+      "general": "General",
+      "ai": "AI · Gemini",
+      "backup": "Backup",
+      "logging": "Logging",
+      "about": "About"
+    },
+    "theme": {
+      "label": "Theme",
+      "dark": "Dark",
+      "light": "Light"
+    },
+    "language": {
+      "label": "Language"
+    },
+    "ai": {
+      "model": "Model",
+      "apiKey": "API Key",
+      "apiKeyHint": "The key is stored only on this device, in local storage.",
+      "apiKeyMissingWarning": "No API key configured — any rule with the \"Process with AI\" action will fail when triggered."
+    },
+    "backup": {
+      "export": "Export configuration",
+      "import": "Import configuration"
+    },
+    "logging": {
+      "label": "Generate logs",
+      "hint": "Records Reactor's events and errors to a text file in the data folder, to help investigate issues. When disabled, nothing is logged."
+    },
+    "about": {
+      "version": "Version",
+      "credits": "Credits"
+    },
+    "toast": {
+      "saved": "Preferences saved",
+      "imported": "Configuration imported",
+      "invalidFile": "Invalid configuration file",
+      "exported": "Configuration exported"
+    }
+  },
+  "system": {
+    "monitorStarted": "Monitor started",
+    "monitorStopped": "Monitor stopped",
+    "configSaved": "Configuration saved",
+    "exportedTo": "Exported to Download/{{fileName}}",
+    "exportFailed": "Failed to export: {{error}}",
+    "dispatchFailed": "Failed to dispatch the task: {{error}}",
+    "missingPayload": "Missing payload in response.",
+    "timeout": "Timed out waiting for the task's response ({{ms}}ms).",
+    "unknownAction": "Unknown action: {{action}}"
+  }
+}

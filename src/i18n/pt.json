@@ -1,0 +1,347 @@
+{
+  "app": {
+    "title": "REACTOR",
+    "tagline": "Reaja a eventos do Android em tempo real."
+  },
+  "nav": {
+    "dashboard": "Painel",
+    "rules": "Regras",
+    "providers": "Providers",
+    "settings": "Config"
+  },
+  "monitor": {
+    "title": "Monitor do Reactor",
+    "active": "Reagindo a eventos em tempo real.",
+    "inactive": "Nenhum evento está sendo observado."
+  },
+  "dashboard": {
+    "title": "Painel",
+    "subtitle": "Visão geral das suas automações e do estado do monitor.",
+    "stats": {
+      "rules": "Regras",
+      "rulesLabel": "Regras ativas",
+      "providers": "Providers",
+      "providersLabel": "Fontes de evento ativas",
+      "executions": "Execuções",
+      "executionsLabel": "Regras executadas",
+      "uptime": "Tempo de execução",
+      "uptimeLabel": "Desde que o monitor iniciou"
+    },
+    "flow": {
+      "title": "Fluxo de execução",
+      "provider": {
+        "title": "Provider",
+        "desc": "Teclado, apps, notificações, clipboard e mais"
+      },
+      "event": {
+        "title": "Evento",
+        "desc": "Texto digitado, app aberto, notificação e mais"
+      },
+      "conditions": {
+        "title": "Condições",
+        "desc": "Contém, termina com, regex e mais"
+      },
+      "actions": {
+        "title": "Ações",
+        "desc": "Substitui texto, abre app, executa tarefa, IA e mais"
+      }
+    },
+    "steps": {
+      "title": "Como começar",
+      "step1": {
+        "title": "Ative um provider",
+        "desc": "Escolha as fontes de evento que o Reactor deve observar."
+      },
+      "step2": {
+        "title": "Crie uma regra",
+        "desc": "Defina o evento, as condições e as ações que serão executadas."
+      },
+      "step3": {
+        "title": "Ligue o monitor",
+        "desc": "Com o monitor ativo suas regras reagem instantaneamente."
+      }
+    }
+  },
+  "rules": {
+    "title": "Regras",
+    "subtitle": "Evento, condições e ações — tudo em um lugar.",
+    "addButton": "Nova Regra",
+    "searchPlaceholder": "Buscar regras…",
+    "count": "{{count}} regra",
+    "count_plural": "{{count}} regras",
+    "duplicateSuffix": " (cópia)",
+    "activeCount": "{{count}} ativa",
+    "activeCount_plural": "{{count}} ativas",
+    "filters": {
+      "provider": "Provider",
+      "status": "Status",
+      "all": "Todos",
+      "active": "Ativas",
+      "inactive": "Inativas",
+      "clear": "Limpar filtros"
+    },
+    "view": {
+      "list": "Lista",
+      "grouped": "Grupos",
+      "compact": "Compacto"
+    },
+    "empty": {
+      "none": "Nenhuma regra cadastrada ainda.",
+      "search": "Nenhuma regra encontrada para esta busca.",
+      "filters": "Nenhuma regra encontrada para os filtros aplicados.",
+      "searchAndFilters": "Nenhuma regra encontrada para esta busca e os filtros aplicados."
+    },
+    "flow": {
+      "condition": "condição",
+      "condition_plural": "condições",
+      "action": "ação",
+      "action_plural": "ações"
+    },
+    "detail": {
+      "conditionsTitle": "Condições ({{count}})",
+      "actionsTitle": "Ações ({{count}})",
+      "noConditions": "Sem condições — sempre executa.",
+      "noActions": "Nenhuma ação.",
+      "activate": "Ativar regra",
+      "deactivate": "Desativar regra",
+      "edit": "Editar",
+      "duplicate": "Clonar",
+      "delete": "Excluir",
+      "active": "Ativa",
+      "inactive": "Inativa"
+    },
+    "confirmDelete": {
+      "title": "Excluir regra?",
+      "text": "A regra “{{name}}” será removida permanentemente. Essa ação não pode ser desfeita.",
+      "confirm": "Excluir"
+    },
+    "toast": {
+      "created": "Regra criada",
+      "updated": "Regra atualizada",
+      "deleted": "Regra excluída",
+      "duplicated": "Regra clonada",
+      "activated": "Regra ativada",
+      "deactivated": "Regra desativada",
+      "notFound": "Regra não encontrada"
+    }
+  },
+  "providers": {
+    "title": "Providers",
+    "subtitle": "Fontes de evento do sistema que alimentam suas regras.",
+    "activeCount": "{{active}} de {{total}} ativo",
+    "activeCount_plural": "{{active}} de {{total}} ativos",
+    "live": "monitorando",
+    "empty": "Nenhum provider disponível.",
+    "toast": {
+      "enabled": "{{name}} habilitado",
+      "disabled": "{{name}} desabilitado",
+      "clipboardPermission": "Clipboard habilitado, mas sem a permissão \"Exibir sobre outros apps\" a leitura pode falhar em segundo plano. Ative em Ajustes > Apps > Tasker > Acesso especial."
+    },
+    "confirmActivate": {
+      "title": "Provider desativado",
+      "text": "Para esta regra funcionar, é necessário habilitar o provider \"{{name}}\". Ativar agora?",
+      "cancel": "Agora não",
+      "confirm": "Ativar"
+    },
+    "keyboard": {
+      "name": "Keyboard",
+      "description": "Eventos relacionados à digitação"
+    },
+    "app": {
+      "name": "App",
+      "description": "Eventos relacionados aos aplicativos"
+    },
+    "notification": {
+      "name": "Notification",
+      "description": "Eventos de notificações"
+    },
+    "clipboard": {
+      "name": "Clipboard",
+      "description": "Monitoramento da área de transferência"
+    }
+  },
+  "events": {
+    "typed_text": "Texto digitado",
+    "app_opened": "Aplicativo aberto",
+    "notification_received": "Notificação recebida",
+    "clipboard_changed": "Clipboard alterado"
+  },
+  "variables": {
+    "trigger": "Gatilho",
+    "input": "Texto Digitado",
+    "app_package": "Pacote do App",
+    "app_name": "Nome do App",
+    "title": "Título da Notificação",
+    "body": "Corpo da Notificação",
+    "full_text": "Título + Corpo",
+    "text": "Conteúdo Copiado",
+    "ai_result": "Resultado da IA (ação anterior)",
+    "translate_result": "Resultado da tradução (ação anterior)"
+  },
+  "variableExamples": {
+    "trigger": "@pix",
+    "input": "Pode me mandar a chave ",
+    "app_package": "com.whatsapp",
+    "app_name": "WhatsApp",
+    "title": "João Silva",
+    "body": "Chegou o Pix?",
+    "full_text": "João Silva Chegou o Pix?",
+    "text": "https://...",
+    "ai_result": "Resposta gerada pela IA",
+    "translate_result": "Hello, how are you?"
+  },
+  "actions": {
+    "text_replacer": "Text Replacer",
+    "clipboard": "Definir Clipboard",
+    "run_task": "Executar Tarefa",
+    "open_url": "Abrir URL",
+    "notification": "Criar Notificação",
+    "search": "Pesquisar",
+    "open_app": "Abrir App",
+    "ai": "Processar com IA",
+    "translate": "Traduzir"
+  },
+  "conditions": {
+    "operators": {
+      "match": "Igual a",
+      "contains": "Contém",
+      "starts_with": "Começa com",
+      "ends_with": "Termina com",
+      "regex": "Regex"
+    }
+  },
+  "searchEngines": {
+    "google": "Google",
+    "bing": "Bing",
+    "duckduckgo": "DuckDuckGo",
+    "youtube": "YouTube"
+  },
+  "languages": {
+    "en": "Inglês",
+    "es": "Espanhol",
+    "fr": "Francês",
+    "de": "Alemão",
+    "it": "Italiano",
+    "pt": "Português"
+  },
+  "ruleDialog": {
+    "titleNew": "Nova Regra",
+    "titleEdit": "Editar Regra",
+    "subtitle": "Evento, condições e ações da regra",
+    "cancel": "Cancelar",
+    "save": "Salvar",
+    "sections": {
+      "info": "Informações",
+      "event": "Evento",
+      "conditions": "Condições",
+      "actions": "Ações"
+    },
+    "fields": {
+      "name": "Nome",
+      "namePlaceholder": "Nome da regra",
+      "provider": "Provider",
+      "event": "Evento",
+      "variable": "Variável",
+      "operator": "Operador",
+      "value": "Valor",
+      "valuePlaceholder": "valor",
+      "text": "Texto",
+      "task": "Tarefa",
+      "taskPlaceholder": "Nome da task no Tasker",
+      "package": "Pacote",
+      "packagePlaceholder": "com.exemplo.app",
+      "inputVariable": "Variável de entrada",
+      "systemInstructions": "Instruções do sistema",
+      "outputMode": "Modo de saída",
+      "language": "Idioma",
+      "engine": "Mecanismo",
+      "query": "Consulta",
+      "url": "URL",
+      "title": "Título",
+      "message": "Mensagem"
+    },
+    "addCondition": "Adicionar condição",
+    "addAction": "Adicionar ação",
+    "removeCondition": "Remover condição",
+    "removeAction": "Remover ação",
+    "moveUp": "Mover para cima",
+    "moveDown": "Mover para baixo",
+    "close": "Fechar",
+    "noConditions": "Nenhuma condição — a regra sempre será executada.",
+    "noActions": "Nenhuma ação — adicione ao menos uma para que a regra tenha efeito.",
+    "conditionN": "Condição {{n}}",
+    "hint": {
+      "textReplacer": "Use {trigger} para inserir o texto do gatilho reconhecido. O texto digitado antes do gatilho (input) é mantido automaticamente antes do texto de substituição.",
+      "outputReplace": "O resultado substitui todo o campo digitado.",
+      "outputExposeAi": "O resultado fica disponível para a próxima ação da regra através de {ai_result}.",
+      "outputExposeTranslate": "O resultado fica disponível para a próxima ação da regra através de {translate_result}.",
+      "geminiMissing": "Chave de API do Gemini não configurada — esta ação vai falhar quando disparada. Configure em Configurações > IA · Gemini.",
+      "noVariables": "Nenhuma variável disponível"
+    },
+    "outputMode": {
+      "replaceField": "Substituir campo",
+      "exposeVariable": "Expor variável"
+    },
+    "toast": {
+      "nameRequired": "Informe um nome para a regra",
+      "actionRequired": "Adicione ao menos uma ação",
+      "triggerRequired": "Informe o texto do gatilho (condição do campo 'input' com operador 'Termina com')",
+      "actionsRemoved": "{{count}} ação removida por não serem compatíveis com este evento",
+      "actionsRemoved_plural": "{{count}} ações removidas por não serem compatíveis com este evento"
+    }
+  },
+  "settings": {
+    "title": "Configurações",
+    "subtitle": "Preferências, IA, backup e informações do app.",
+    "sections": {
+      "general": "Geral",
+      "ai": "IA · Gemini",
+      "backup": "Backup",
+      "logging": "Registro e logs",
+      "about": "Sobre"
+    },
+    "theme": {
+      "label": "Tema",
+      "dark": "Escuro",
+      "light": "Claro"
+    },
+    "language": {
+      "label": "Idioma"
+    },
+    "ai": {
+      "model": "Modelo",
+      "apiKey": "Chave API",
+      "apiKeyHint": "A chave fica salva apenas neste dispositivo, no armazenamento local.",
+      "apiKeyMissingWarning": "Sem chave de API configurada, qualquer regra com a ação \"Processar com IA\" vai falhar quando disparada."
+    },
+    "backup": {
+      "export": "Exportar configuração",
+      "import": "Importar configuração"
+    },
+    "logging": {
+      "label": "Gerar logs",
+      "hint": "Grava eventos e erros do Reactor em um arquivo de texto na pasta de dados, para ajudar a investigar problemas. Quando desativado, nada é registrado."
+    },
+    "about": {
+      "version": "Versão",
+      "credits": "Créditos"
+    },
+    "toast": {
+      "saved": "Preferências salvas",
+      "imported": "Configuração importada",
+      "invalidFile": "Arquivo de configuração inválido",
+      "exported": "Configuração exportada"
+    }
+  },
+  "system": {
+    "monitorStarted": "Monitor iniciado",
+    "monitorStopped": "Monitor parado",
+    "configSaved": "Configuração salva",
+    "exportedTo": "Exportado para Download/{{fileName}}",
+    "exportFailed": "Falha ao exportar: {{error}}",
+    "dispatchFailed": "Falha ao despachar a tarefa: {{error}}",
+    "missingPayload": "Payload ausente na resposta.",
+    "timeout": "Tempo esgotado aguardando resposta da tarefa ({{ms}}ms).",
+    "unknownAction": "Ação desconhecida: {{action}}"
+  }
+}

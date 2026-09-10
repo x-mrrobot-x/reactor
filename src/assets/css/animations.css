@@ -1,0 +1,69 @@
+@keyframes ledPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0.8rem 0.1rem rgba(16, 185, 129, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 1.3rem 0.3rem rgba(16, 185, 129, 0.75);
+  }
+}
+
+@keyframes flowRailPulse {
+  to {
+    background-position: 0 1.6rem;
+  }
+}
+
+@keyframes ruleHighlightPulse {
+  0%,
+  100% {
+    background-color: transparent;
+    box-shadow:
+      0 0 0 0 rgba(59, 130, 246, 0),
+      var(--shadow-card);
+  }
+  25%,
+  75% {
+    background-color: var(--accent-soft);
+    box-shadow:
+      0 0 1.8rem 0.3rem var(--accent-glow),
+      var(--shadow-card);
+  }
+  50% {
+    background-color: transparent;
+    box-shadow:
+      0 0 0 0 rgba(59, 130, 246, 0),
+      var(--shadow-card);
+  }
+}
+
+@keyframes overlayIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes dialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(0.8rem) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(0.6rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

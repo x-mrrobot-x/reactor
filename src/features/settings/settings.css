@@ -1,0 +1,46 @@
+#gemini-api-key-input {
+  font-family: var(--mono);
+}
+
+.settings-card {
+  border-radius: var(--radius-lg);
+  padding: var(--space-2xl);
+}
+
+.settings-card .field-row:last-child {
+  margin-bottom: 0;
+}
+
+.backup-row {
+  display: flex;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+}
+
+.backup-row .btn {
+  flex: 1;
+  min-width: 13.2rem;
+  text-align: center;
+}
+
+.about-line {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-lg);
+  padding: var(--space-lg) 0;
+  border-bottom: 0.1rem solid var(--border-soft);
+  font-size: var(--fs-md);
+}
+
+.about-line:last-child {
+  border-bottom: none;
+}
+
+.about-label {
+  color: var(--text-dim);
+}
+
+.about-value {
+  font-family: var(--mono);
+  color: var(--text);
+}

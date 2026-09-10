@@ -1,0 +1,24 @@
+@media (prefers-reduced-motion: reduce) {
+  .flow-pipeline.live .flow-step:not(:last-child)::after {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rule-row.rule-row-highlight {
+    animation: none;
+    background-color: var(--accent-soft);
+    box-shadow:
+      0 0 0 0.2rem var(--accent),
+      var(--shadow-card);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .led.on,
+  .dialog,
+  .dialog-overlay,
+  #toast .msg {
+    animation: none;
+  }
+}
