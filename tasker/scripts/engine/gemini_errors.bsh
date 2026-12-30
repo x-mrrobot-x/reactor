@@ -1,0 +1,128 @@
+import java.util.Calendar;
+import java.util.TimeZone;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+long RETRY_BUFFER_MS = 1000;
+long MIN_COOLDOWN_MS = 5000;
+long RATE_LIMIT_COOLDOWN_MS = 60000;
+long MAX_RATE_LIMIT_COOLDOWN_MS = 900000;
+long PRECONDITION_COOLDOWN_MS = 21600000;
+long QUOTA_RESET_BUFFER_MS = 60000;
+int ERROR_DETAIL_LIMIT = 160;
+
+Pattern DAILY_QUOTA = Pattern.compile("per_?day|per day|daily", Pattern.CASE_INSENSITIVE);
+Pattern INVALID_KEY = Pattern.compile("api[_ ]key[_ ](not[_ ]valid|invalid|expired)|api key not found", Pattern.CASE_INSENSITIVE);
+Pattern PRECONDITION = Pattern.compile("billing|not available in your country|location is not supported", Pattern.CASE_INSENSITIVE);
+Pattern RETRY_MESSAGE = Pattern.compile("retry in ([\\d.]+)\\s*s", Pattern.CASE_INSENSITIVE);
+
+String truncate(String text) {
+    String value = text != null ? text.trim() : "";
+    return value.length() > ERROR_DETAIL_LIMIT ? value.substring(0, ERROR_DETAIL_LIMIT) + "…" : value;
+}
+
+long secondsToMs(String value) {
+    if (value == null) return 0;
+    String number = value.trim();
+    if (number.endsWith("s")) number = number.substring(0, number.length() - 1);
+    try {
+        return Math.max(0, Math.round(Double.parseDouble(number) * 1000));
+    } catch (Exception invalid) {
+        return 0;
+    }
+}
+
+long nextQuotaReset(long now) {
+    Calendar calendar = Calendar.getInstance(TimeZone.getTimeZone("America/Los_Angeles"));
+    calendar.setTimeInMillis(now);
+    calendar.set(Calendar.HOUR_OF_DAY, 0);
+    calendar.set(Calendar.MINUTE, 0);
+    calendar.set(Calendar.SECOND, 0);
+    calendar.set(Calendar.MILLISECOND, 0);
+    calendar.add(Calendar.DAY_OF_MONTH, 1);
+    return calendar.getTimeInMillis();
+}
+
+JSONObject parseError(String body) {
+    JSONObject error = null;
+    try {
+        error = new JSONObject(body).optJSONObject("error");
+    } catch (Exception invalid) {
+        error = null;
+    }
+    return error != null ? error : new JSONObject();
+}
+
+JSONObject errorDetail(JSONObject error, String type) {
+    JSONArray details = error.optJSONArray("details");
+    int total = details != null ? details.length() : 0;
+    for (int i = 0; i < total; i++) {
+        JSONObject detail = details.optJSONObject(i);
+        if (detail != null && detail.optString("@type", "").endsWith(type)) return detail;
+    }
+    return new JSONObject();
+}
+
+String quotaText(JSONObject error) {
+    StringBuilder text = new StringBuilder(error.optString("message", ""));
+    JSONArray violations = errorDetail(error, "QuotaFailure").optJSONArray("violations");
+    int total = violations != null ? violations.length() : 0;
+    for (int i = 0; i < total; i++) {
+        JSONObject violation = violations.optJSONObject(i);
+        if (violation == null) continue;
+        text.append(" ").append(violation.optString("quotaId", ""));
+        text.append(" ").append(violation.optString("quotaMetric", ""));
+    }
+    return text.toString();
+}
+
+long retryDelay(JSONObject error, String retryAfter) {
+    long delay = secondsToMs(errorDetail(error, "RetryInfo").optString("retryDelay", ""));
+    if (delay == 0) delay = secondsToMs(retryAfter);
+    if (delay > 0) return delay;
+    Matcher matcher = RETRY_MESSAGE.matcher(error.optString("message", ""));
+    return matcher.find() ? secondsToMs(matcher.group(1)) : 0;
+}
+
+Object Failure(String kind, String reason, int status, String message, long until) {
+    return this;
+}
+
+Object classifyFailure(Object reply) {
+    long now = System.currentTimeMillis();
+    if (reply.cause != null) return Failure("transient", reply.cause, 0, "", 0);
+
+    int status = reply.status;
+    JSONObject error = parseError(reply.body);
+    String code = error.optString("status", "");
+    String message = error.optString("message", "");
+    if (message.length() == 0) message = truncate(reply.body);
+
+    if (status == 429 || code.equals("RESOURCE_EXHAUSTED")) {
+        if (DAILY_QUOTA.matcher(quotaText(error)).find()) {
+            return Failure("cooldown", "quota_daily", status, message, nextQuotaReset(now) + QUOTA_RESET_BUFFER_MS);
+        }
+        long delay = retryDelay(error, reply.retryAfter);
+        long cooldown = RATE_LIMIT_COOLDOWN_MS;
+        if (delay > 0) {
+            cooldown = Math.min(Math.max(delay + RETRY_BUFFER_MS, MIN_COOLDOWN_MS), MAX_RATE_LIMIT_COOLDOWN_MS);
+        }
+        return Failure("cooldown", "rate_limit", status, message, now + cooldown);
+    }
+
+    String detail = code + " " + message + " " + errorDetail(error, "ErrorInfo").optString("reason", "");
+    if (status == 401 || status == 403 || code.equals("UNAUTHENTICATED") || code.equals("PERMISSION_DENIED")
+        || (status == 400 && INVALID_KEY.matcher(detail).find())) {
+        return Failure("invalid", "invalid_key", status, message, 0);
+    }
+    if (code.equals("FAILED_PRECONDITION") || (status == 400 && PRECONDITION.matcher(message).find())) {
+        return Failure("cooldown", "precondition", status, message, now + PRECONDITION_COOLDOWN_MS);
+    }
+    if (status == 408 || status >= 500 || code.equals("INTERNAL") || code.equals("UNAVAILABLE")
+        || code.equals("DEADLINE_EXCEEDED")) {
+        return Failure("transient", "server_error", status, message, 0);
+    }
+    return Failure("refused", "client_error", status, message, 0);
+}

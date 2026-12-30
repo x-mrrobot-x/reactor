@@ -10,29 +10,43 @@ function safeParseJSON(text) {
   }
 }
 
-function sleep(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
-}
-
 function formatUptime(startedAt) {
-  if (!startedAt) return "--";
-  const elapsedMs = Date.now() - startedAt;
-  if (elapsedMs < 1000) return "0s";
-  const totalSeconds = Math.floor(elapsedMs / 1000);
-  const hours = Math.floor(totalSeconds / 3600);
+  const totalSeconds = Math.max(0, Math.floor((Date.now() - (startedAt || Date.now())) / 1000));
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
-  if (hours > 0) return `${hours}h ${String(minutes).padStart(2, "0")}m`;
-  if (minutes > 0) return `${minutes}m ${String(seconds).padStart(2, "0")}s`;
+  if (days) return `${days}d ${String(hours).padStart(2, "0")}h`;
+  if (hours) return `${hours}h ${String(minutes).padStart(2, "0")}m`;
+  if (minutes) return `${minutes}m ${String(seconds).padStart(2, "0")}s`;
   return `${seconds}s`;
 }
 
-function countLabel(count, singular, plural) {
-  return `${count} ${count === 1 ? singular : plural}`;
+function groupDigits(value, separator) {
+  return String(value).replace(/\B(?=(\d{3})+$)/g, separator);
 }
 
-function generateRuleId() {
-  return `rule_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+const ELAPSED_UNITS = [
+  ["day", 86400],
+  ["hour", 3600],
+  ["minute", 60]
+];
+
+function elapsedSince(timestamp) {
+  const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+  const [unit, size] = ELAPSED_UNITS.find(([, size]) => seconds >= size) || ["now", 1];
+  return { unit, n: Math.floor(seconds / size) };
 }
 
-export default { deepClone, safeParseJSON, sleep, formatUptime, countLabel, generateRuleId };
+function generateId(prefix) {
+  return `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export default {
+  deepClone,
+  safeParseJSON,
+  formatUptime,
+  groupDigits,
+  elapsedSince,
+  generateId
+};

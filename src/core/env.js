@@ -11,26 +11,18 @@ function getSystemLanguage() {
 }
 
 function TaskerEnvironment() {
-  async function exportConfigDirect(config) {
-    try {
-      const dir = "/storage/emulated/0/Download";
-      await Tasker.createDirectory({ dir, createParents: true });
-      const fileName = `reactor-backup-${Date.now()}.json`;
-      await Tasker.writeFile({
-        path: `${dir}/${fileName}`,
-        text: JSON.stringify(config, null, 2),
-        append: false
-      });
-      return { ok: true, message: I18n.t("system.exportedTo", { fileName }) };
-    } catch (error) {
-      return { ok: false, error: I18n.t("system.exportFailed", { error: error.message }) };
-    }
+  function describeFailure({ code, error }) {
+    const key = `system.errors.${code}`;
+    const text = code ? I18n.t(key, { detail: error }) : key;
+    return text === key ? error : text;
   }
 
   function onTaskResponse(base64) {
+    if (!base64) return;
     let jsonText;
     try {
-      jsonText = decodeURIComponent(escape(atob(base64)));
+      const bytes = Uint8Array.from(atob(base64), char => char.charCodeAt(0));
+      jsonText = new TextDecoder().decode(bytes);
     } catch (error) {
       Logger.warn("onTaskResponse: falha ao decodificar base64", error);
       return;
@@ -47,36 +39,21 @@ function TaskerEnvironment() {
       return;
     }
 
-    TaskQueue.settle(
-      parsed.id,
-      parsed.payload || { ok: false, error: I18n.t("system.missingPayload") }
-    );
+    const payload = parsed.payload || { ok: false, error: I18n.t("system.missingPayload") };
+    if (payload.ok === false) payload.error = describeFailure(payload);
+    TaskQueue.settle(parsed.id, payload);
   }
   window.onTaskResponse = onTaskResponse;
 
-  async function dispatchTask(action, payload) {
+  async function runAction(action, payload = {}) {
     const { id, promise } = TaskQueue.enqueue(TASK_TIMEOUT_MS);
-
-    const variables = {
-      action: action,
-      config: JSON.stringify(payload || {}),
-      call_id: id
-    };
-
+    const variables = { action, config: JSON.stringify(payload), call_id: id };
     try {
       await Tasker.runTask({ name: TASK_NAME, variables, priority: 5 });
     } catch (error) {
       TaskQueue.fail(id, I18n.t("system.dispatchFailed", { error: error.message }));
     }
-
     return promise;
-  }
-
-  function runAction(action, payload) {
-    if (action === "export_config") {
-      return exportConfigDirect((payload || {}).config);
-    }
-    return dispatchTask(action, payload);
   }
 
   return { isWeb: false, runAction, getSystemLanguage };
@@ -84,60 +61,45 @@ function TaskerEnvironment() {
 
 function WebEnvironment() {
   let store = null;
-  let monitorActive = false;
   let monitorStartedAt = null;
 
-  async function runAction(action, payload) {
-    payload = payload || {};
-    switch (action) {
-      case "get_status":
-        return {
-          ok: true,
-          monitorActive,
-          monitorStartedAt,
-          clipboardOverlayPermission: true,
-          config: store ? Utils.deepClone(store) : null
-        };
+  function status() {
+    return { ok: true, monitorActive: !!monitorStartedAt, monitorStartedAt, accessibilityOn: true };
+  }
 
-      case "toggle_monitor":
-        monitorActive = !monitorActive;
-        monitorStartedAt = monitorActive ? Date.now() : null;
-        return {
-          ok: true,
-          monitorActive,
-          monitorStartedAt,
-          message: monitorActive ? I18n.t("system.monitorStarted") : I18n.t("system.monitorStopped")
-        };
+  const actions = {
+    get_status: () => ({ ...status(), config: store && Utils.deepClone(store) }),
 
-      case "save_config":
-        store = Utils.deepClone(payload.config);
-        return {
-          ok: true,
-          monitorActive,
-          message: I18n.t("system.configSaved")
-        };
+    get_runtime: () => ({ ...status(), stats: store?.stats, gemini: store?.settings.gemini }),
 
-      case "export_config":
-        try {
-          const blob = new Blob([JSON.stringify(payload.config, null, 2)], {
-            type: "application/json"
-          });
-          const url = URL.createObjectURL(blob);
-          const link = document.createElement("a");
-          link.href = url;
-          link.download = "reactor.json";
-          document.body.appendChild(link);
-          link.click();
-          link.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
-          return { ok: true, monitorActive, message: I18n.t("settings.toast.exported") };
-        } catch (error) {
-          return { ok: false, error: I18n.t("system.exportFailed", { error: error.message }) };
-        }
+    start_monitor() {
+      monitorStartedAt = Date.now();
+      return status();
+    },
 
-      default:
-        return { ok: false, error: I18n.t("system.unknownAction", { action }) };
+    stop_monitor() {
+      monitorStartedAt = null;
+      return status();
+    },
+
+    save_config({ config }) {
+      store = Utils.deepClone(config);
+      return status();
+    },
+
+    export_config() {
+      const blob = new Blob([JSON.stringify(store, null, 2)], { type: "application/json" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "reactor-backup.json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      return { ...status(), fileName: link.download };
     }
+  };
+
+  async function runAction(action, payload = {}) {
+    return actions[action](payload);
   }
 
   return { isWeb: true, runAction, getSystemLanguage };

@@ -1,0 +1,168 @@
+import android.view.accessibility.AccessibilityEvent;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.regex.Pattern;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+int REGEX_INPUT_LIMIT = 500;
+String[] PROVIDERS = new String[]{"keyboard", "app", "notification", "clipboard"};
+int[] PROVIDER_EVENTS = new int[]{
+    AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED,
+    AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+    AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED,
+    AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+};
+
+int eventMask = 0;
+HashMap rulesByProvider = new HashMap();
+HashMap rulesByLastLetter = new HashMap();
+ArrayList untriggeredRules = new ArrayList();
+
+String lastLetter(String text) {
+    return text.substring(text.length() - 1).toLowerCase();
+}
+
+Object Condition(JSONObject raw, String provider, String ruleName) {
+    String field = raw.optString("field", "");
+    if (field.length() == 0 && provider.equals("keyboard")) field = "input";
+    String operator = raw.optString("operator", "");
+    String value = raw.optString("value", "");
+    String lower = value.toLowerCase();
+    Pattern pattern = null;
+    if (operator.equals("regex")) {
+        try {
+            pattern = Pattern.compile(value, Pattern.CASE_INSENSITIVE);
+        } catch (Exception invalid) {
+            logError("regex inválida na regra '" + ruleName + "': " + describeError(invalid));
+        }
+    }
+    return this;
+}
+
+Object Step(JSONObject raw) {
+    String type = raw.optString("type", "");
+    JSONObject options = raw.optJSONObject("config");
+    if (options == null) options = new JSONObject();
+    HashSet uses = variablesOf(type, options);
+    return this;
+}
+
+Object Rule(JSONObject raw, String provider) {
+    String id = raw.optString("id", "");
+    String name = raw.optString("name", "");
+    String trigger = null;
+    ArrayList conditions = new ArrayList();
+    ArrayList steps = new ArrayList();
+    boolean readsInput = false;
+    boolean needsAppName = false;
+    boolean isAsync = false;
+
+    JSONArray rawConditions = raw.optJSONArray("conditions");
+    int conditionCount = rawConditions != null ? rawConditions.length() : 0;
+    for (int i = 0; i < conditionCount; i++) {
+        Object condition = Condition(rawConditions.getJSONObject(i), provider, name);
+        conditions.add(condition);
+        if (!condition.field.equals("input") || condition.value.length() == 0) continue;
+        readsInput = true;
+        if (condition.operator.equals("ends_with")) trigger = condition.value;
+    }
+
+    JSONArray rawActions = raw.optJSONArray("actions");
+    int actionCount = rawActions != null ? rawActions.length() : 0;
+    for (int i = 0; i < actionCount; i++) {
+        Object step = Step(rawActions.getJSONObject(i));
+        steps.add(step);
+        if (step.uses.contains("app_name")) needsAppName = true;
+        if (isProcessor(step.type)) isAsync = true;
+    }
+    return this;
+}
+
+Object compileRule(JSONObject raw, String provider) {
+    if (raw == null || !raw.optBoolean("enabled", false)) return null;
+    try {
+        Object rule = Rule(raw, provider);
+        if (!provider.equals("keyboard") || rule.readsInput) return rule;
+        logError("a regra '" + rule.name + "' não tem gatilho e foi ignorada.");
+    } catch (Exception invalid) {
+        logError("a regra '" + raw.optString("name", "") + "' é inválida e foi ignorada: " + describeError(invalid));
+    }
+    return null;
+}
+
+ArrayList compileProvider(String provider) {
+    ArrayList rules = new ArrayList();
+    JSONObject allRules = config.optJSONObject("rules_by_provider");
+    JSONArray rawRules = allRules != null ? allRules.optJSONArray(provider) : null;
+    if (rawRules == null || !isProviderOn(config, provider)) return rules;
+    for (int i = 0; i < rawRules.length(); i++) {
+        Object rule = compileRule(rawRules.optJSONObject(i), provider);
+        if (rule != null) rules.add(rule);
+    }
+    return rules;
+}
+
+void indexTriggers(ArrayList rules) {
+    HashMap byLetter = new HashMap();
+    ArrayList untriggered = new ArrayList();
+    for (int i = 0; i < rules.size(); i++) {
+        Object rule = rules.get(i);
+        if (rule.trigger == null) {
+            untriggered.add(rule);
+            Iterator lists = byLetter.values().iterator();
+            while (lists.hasNext()) ((ArrayList) lists.next()).add(rule);
+            continue;
+        }
+        String letter = lastLetter(rule.trigger);
+        if (!byLetter.containsKey(letter)) byLetter.put(letter, new ArrayList(untriggered));
+        ((ArrayList) byLetter.get(letter)).add(rule);
+    }
+    rulesByLastLetter = byLetter;
+    untriggeredRules = untriggered;
+}
+
+void compileRules() {
+    HashMap compiled = new HashMap();
+    int mask = 0;
+    for (int i = 0; i < PROVIDERS.length; i++) {
+        ArrayList rules = compileProvider(PROVIDERS[i]);
+        compiled.put(PROVIDERS[i], rules);
+        if (!rules.isEmpty()) mask = mask | PROVIDER_EVENTS[i];
+    }
+    indexTriggers((ArrayList) compiled.get("keyboard"));
+    rulesByProvider = compiled;
+    eventMask = mask;
+}
+
+ArrayList keyboardRulesFor(String text) {
+    if (text.length() == 0) return untriggeredRules;
+    ArrayList rules = (ArrayList) rulesByLastLetter.get(lastLetter(text));
+    return rules != null ? rules : untriggeredRules;
+}
+
+boolean matchesCondition(Object condition, String actual) {
+    String operator = condition.operator;
+    String value = condition.value;
+    if (operator.equals("ends_with")) {
+        return actual.regionMatches(true, actual.length() - value.length(), value, 0, value.length());
+    }
+    if (operator.equals("contains")) return actual.toLowerCase().contains(condition.lower);
+    if (operator.equals("match")) return actual.equalsIgnoreCase(value);
+    if (operator.equals("starts_with")) return actual.regionMatches(true, 0, value, 0, value.length());
+    if (condition.pattern == null) return false;
+    String sample = actual.length() > REGEX_INPUT_LIMIT ? actual.substring(0, REGEX_INPUT_LIMIT) : actual;
+    return condition.pattern.matcher(sample).find();
+}
+
+boolean matchesRule(Object rule, HashMap vars) {
+    ArrayList conditions = rule.conditions;
+    for (int i = 0; i < conditions.size(); i++) {
+        Object condition = conditions.get(i);
+        if (condition.field.equals("app_name")) fillAppName(vars);
+        if (!matchesCondition(condition, textOf(vars, condition.field))) return false;
+    }
+    return true;
+}

@@ -2,65 +2,42 @@ import DOM from "../lib/dom.js";
 import Logger from "./logger.js";
 import IconsLib from "../lib/icons-library.js";
 
-const SPRITE_CONTAINER_ID = "icon-sprites";
-const ICON_PREFIX = "icon-";
-const ICON_DEFAULT_ATTRS = {
-  viewBox: "0 0 24 24",
-  width: "20",
-  height: "20",
-  fill: "none",
-  stroke: "currentColor",
-  "stroke-width": "1.8",
-  "stroke-linecap": "round",
-  "stroke-linejoin": "round"
-};
+const SVG_NS = "http://www.w3.org/2000/svg";
+const cache = new Map();
 
-function injectSprites() {
-  const symbols = Object.entries(IconsLib)
-    .map(
-      ([name, content]) =>
-        `<symbol id="${ICON_PREFIX}${name}" viewBox="${ICON_DEFAULT_ATTRS.viewBox}">${content}</symbol>`
-    )
-    .join("");
-  const container = document.createElement("div");
-  container.id = SPRITE_CONTAINER_ID;
-  container.style.display = "none";
-  container.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg">${symbols}</svg>`;
-  document.body.prepend(container);
+function build(name) {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  const path = document.createElementNS(SVG_NS, "path");
+  path.setAttribute("d", IconsLib[name] || "");
+  svg.appendChild(path);
+  return svg;
 }
 
-function getSvg(name, attrs = {}) {
-  if (!IconsLib[name]) {
-    Logger.warn(`[Icons] Icon "${name}" not found.`);
-    return "";
-  }
-  const attrString = Object.entries({ ...ICON_DEFAULT_ATTRS, ...attrs })
-    .map(([k, v]) => `${k}="${v}"`)
-    .join(" ");
-  return `<svg ${attrString}><use href="#${ICON_PREFIX}${name}"/></svg>`;
+function create(name) {
+  if (!IconsLib[name]) Logger.warn(`[Icons] Icon "${name}" not found.`);
+  if (!cache.has(name)) cache.set(name, build(name));
+  return cache.get(name).cloneNode(true);
 }
 
-function replace() {
-  DOM.qsa("[data-icon]").forEach(el => {
-    const name = el.getAttribute("data-icon");
-    if (!name) return;
-    const icon = getSvg(name, { class: el.className });
-    if (icon) el.outerHTML = icon;
-  });
+function set(target, name) {
+  target.replaceChildren(create(name));
 }
 
-function iconButton(className, iconName, title) {
-  const btn = document.createElement("button");
+function button(className, name, title) {
+  const btn = DOM.el("button", className);
   btn.type = "button";
-  btn.className = className;
   btn.title = title;
-  btn.innerHTML = getSvg(iconName);
+  btn.appendChild(create(name));
   return btn;
 }
 
-function init() {
-  injectSprites();
-  replace();
+function labeled(className, name, text) {
+  const btn = DOM.el("button", className);
+  btn.type = "button";
+  btn.append(create(name), DOM.el("span", null, text));
+  return btn;
 }
 
-export default { init, getSvg, iconButton };
+export default { create, set, button, labeled };

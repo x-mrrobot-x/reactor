@@ -1,0 +1,116 @@
+import android.view.accessibility.AccessibilityNodeInfo;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.concurrent.RejectedExecutionException;
+
+int ERROR_NOTIFICATION_ID = 990001;
+
+Object Outcome(String text, String error) {
+    return this;
+}
+
+HashMap varsForRule(Object rule, HashMap vars) {
+    HashMap own = new HashMap(vars);
+    if (own.containsKey("input")) {
+        String text = textOf(own, "input");
+        int cut = rule.trigger != null ? text.length() - rule.trigger.length() : text.length();
+        own.put("input", text.substring(0, cut));
+        own.put("trigger", text.substring(cut));
+    }
+    if (rule.needsAppName) fillAppName(own);
+    return own;
+}
+
+void applyOutcome(Object step, HashMap vars, Object session, HashSet failed, Object outcome) {
+    String variable = step.type.equals("translate") ? "translate_result" : "ai_result";
+    String text = outcome.text != null ? outcome.text : "";
+    vars.put(variable, text);
+
+    if (outcome.error != null) {
+        failed.add(variable);
+        restoreInput(session);
+        if (session.node != null) vibrateError();
+        logError(outcome.error);
+        showNotification(ERROR_NOTIFICATION_ID, "Reactor", outcome.error);
+        return;
+    }
+    failed.remove(variable);
+    if (step.options.optString("outputMode", "expose_variable").equals("replace_field")) {
+        settleField(session, text);
+    }
+}
+
+void submitProcessor(Object rule, int index, HashMap vars, Object session, HashSet failed) {
+    Object step = rule.steps.get(index);
+    Runnable work = new Runnable() {
+        void run() {
+            Object outcome = ai().process(step.type, step.options, vars);
+            if (!alive.get()) return;
+            applyOutcome(step, vars, session, failed, outcome);
+            runSteps(rule, index + 1, vars, session, failed);
+        }
+    };
+    Runnable job = new Runnable() {
+        void run() {
+            if (guarded("falha inesperada na IA", work) || !alive.get()) return;
+            applyOutcome(step, vars, session, failed, Outcome(null, reactorText("ai.unexpected", null)));
+            closeRule(session);
+        }
+    };
+    try {
+        network.execute(job);
+    } catch (RejectedExecutionException full) {
+        if (!alive.get()) return;
+        applyOutcome(step, vars, session, failed, Outcome(null, reactorText("ai.busy", null)));
+        runSteps(rule, index + 1, vars, session, failed);
+    }
+}
+
+void runSteps(Object rule, int from, HashMap vars, Object session, HashSet failed) {
+    ArrayList steps = rule.steps;
+    for (int i = from; i < steps.size(); i++) {
+        if (!alive.get()) return;
+        Object step = steps.get(i);
+        if (!Collections.disjoint(step.uses, failed)) continue;
+        if (isProcessor(step.type)) {
+            submitProcessor(rule, i, vars, session, failed);
+            return;
+        }
+        Object handler = actionHandlers.get(step.type);
+        try {
+            if (handler == null) throw new IllegalStateException("tipo de ação desconhecido");
+            handler.execute(step.options, vars, session);
+        } catch (Throwable error) {
+            logError("ação '" + step.type + "' da regra '" + rule.name + "' falhou: " + describeError(error));
+            restoreInput(session);
+        }
+    }
+    closeRule(session);
+}
+
+void dispatch(ArrayList candidates, String provider, HashMap vars, AccessibilityNodeInfo node) {
+    ArrayList matched = new ArrayList();
+    Object asyncRule = null;
+    for (int i = 0; i < candidates.size(); i++) {
+        Object rule = candidates.get(i);
+        if (!matchesRule(rule, vars)) continue;
+        matched.add(rule);
+        if (asyncRule == null && rule.isAsync) asyncRule = rule;
+    }
+    if (matched.isEmpty()) return;
+
+    Object session = Session(node, matched.size());
+    if (node != null) {
+        vibrateTrigger();
+        Object first = asyncRule != null ? asyncRule : matched.get(0);
+        session.input = textOf(varsForRule(first, vars), "input");
+        if (asyncRule != null) showLoading(session);
+    }
+    for (int i = 0; i < matched.size(); i++) {
+        Object rule = matched.get(i);
+        recordExecution(rule, provider);
+        runSteps(rule, 0, varsForRule(rule, vars), session, new HashSet());
+    }
+}

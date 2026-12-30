@@ -1,776 +1,412 @@
 import DOM from "../../../lib/dom.js";
-import Icons from "../../../core/icons.js";
 import Dialog from "../../../core/dialog.js";
-import Scrollbar from "../../../core/scrollbar.js";
-import Toast from "../../../core/toast.js";
-import Registry from "../../../core/registry.js";
 import I18n from "../../../core/i18n.js";
+import Icons from "../../../core/icons.js";
+import Motion from "../../../core/motion.js";
+import Registry from "../../../core/registry.js";
+import Toast from "../../../core/toast.js";
 import SettingsModel from "../../settings/settings.model.js";
+import RuleDialogModel from "./rule-dialog.model.js";
+import VariableBar from "./variable-bar.js";
 
-let portaledVarDropdowns = [];
-let activeVariableDropdown = null;
+const REFLOW_TARGETS = ".editor-title, .editor-grid, .editor-card, .editor-empty, .add-btn";
 
-function purgePortaledVarDropdowns() {
-  portaledVarDropdowns.forEach(node => node.remove());
-  portaledVarDropdowns = [];
-  activeVariableDropdown = null;
+let saveBtn = null;
+
+function field(label, control) {
+  const wrap = DOM.el("label", "field");
+  wrap.append(DOM.el("span", "field-label", label), control);
+  return wrap;
 }
 
-function closeActiveVariableDropdown() {
-  if (activeVariableDropdown) activeVariableDropdown.closeFn();
-}
-
-let globalDismissalBound = false;
-
-function initGlobalDropdownDismissal() {
-  if (globalDismissalBound) return;
-  globalDismissalBound = true;
-  document.addEventListener("pointerdown", event => {
-    if (
-      activeVariableDropdown &&
-      !activeVariableDropdown.wrap.contains(event.target) &&
-      !activeVariableDropdown.dropdown.contains(event.target)
-    ) {
-      closeActiveVariableDropdown();
-    }
+function textControl(tag, target, key, placeholder = "") {
+  const control = DOM.el(tag, "control");
+  if (tag === "input") control.type = "text";
+  control.value = target[key] ?? "";
+  control.placeholder = placeholder;
+  control.addEventListener("input", () => {
+    target[key] = control.value;
   });
+  return control;
 }
 
-function varLabel(v) {
-  return I18n.t(`variables.${v.key}`);
+function selectControl(value, options, onChange) {
+  const control = DOM.el("select", "control");
+  DOM.populateSelectOptions(control, options);
+  control.value = value;
+  control.addEventListener("change", () => onChange(control.value));
+  return control;
 }
 
-function varExample(v) {
-  return I18n.t(`variableExamples.${v.key}`);
+function variableOptions(keys) {
+  return keys.map(key => [key, I18n.t(`variables.${key}`)]);
 }
 
-function buildVariableDropdown(vars) {
-  const dropdown = DOM.el("div", "var-dropdown");
-  (vars || []).forEach(v => {
-    const item = document.createElement("button");
-    item.type = "button";
-    item.className = "var-dd-item";
-    item.dataset.varKey = v.key;
-
-    const line1 = DOM.el("span", "var-dd-line1");
-    line1.appendChild(DOM.el("span", "var-dd-key", `{${v.key}}`));
-    line1.appendChild(DOM.el("span", "var-dd-label", varLabel(v)));
-    item.appendChild(line1);
-
-    if (v.example) {
-      item.appendChild(
-        DOM.el("span", "var-dd-example", I18n.t("ruleDialog.exampleLabel", { example: varExample(v) }))
-      );
-    }
-    dropdown.appendChild(item);
-  });
-  return dropdown;
+function valueExample(fieldKey) {
+  return I18n.t(`variableExamples.${fieldKey === "input" ? "trigger" : fieldKey}`);
 }
 
-function attachVariableDropdown(rowEl, vars) {
-  const fieldEl = DOM.qs("input, textarea", rowEl);
-  if (!fieldEl || !vars || !vars.length) return;
-
-  const wrap = DOM.el("div", "var-field-wrap");
-  fieldEl.parentNode.insertBefore(wrap, fieldEl);
-  wrap.appendChild(fieldEl);
-
-  const dropdown = buildVariableDropdown(vars);
-  document.body.appendChild(dropdown);
-  portaledVarDropdowns.push(dropdown);
-
-  function positionDropdown() {
-    const rect = fieldEl.getBoundingClientRect();
-    const viewportH = window.innerHeight;
-    const gap = 6;
-    const minHeight = 120;
-    const preferredMax = 216;
-    const spaceBelow = viewportH - rect.bottom - gap;
-    const spaceAbove = rect.top - gap;
-
-    dropdown.style.left = `${rect.left / 10}rem`;
-    dropdown.style.width = `${rect.width / 10}rem`;
-
-    if (spaceBelow >= minHeight || spaceBelow >= spaceAbove) {
-      dropdown.style.top = `${(rect.bottom + gap) / 10}rem`;
-      dropdown.style.bottom = "";
-      dropdown.style.maxHeight = `${Math.max(minHeight, Math.min(preferredMax, spaceBelow)) / 10}rem`;
-    } else {
-      dropdown.style.top = "";
-      dropdown.style.bottom = `${(viewportH - rect.top + gap) / 10}rem`;
-      dropdown.style.maxHeight = `${Math.max(minHeight, Math.min(preferredMax, spaceAbove)) / 10}rem`;
-    }
-  }
-
-  function closeThisDropdown() {
-    dropdown.classList.remove("open");
-    window.removeEventListener("scroll", positionDropdown, true);
-    window.removeEventListener("resize", positionDropdown);
-    if (activeVariableDropdown && activeVariableDropdown.wrap === wrap) {
-      activeVariableDropdown = null;
-    }
-  }
-  function openThisDropdown() {
-    closeActiveVariableDropdown();
-    positionDropdown();
-    dropdown.classList.add("open");
-    window.addEventListener("scroll", positionDropdown, true);
-    window.addEventListener("resize", positionDropdown);
-    activeVariableDropdown = { wrap, dropdown, closeFn: closeThisDropdown };
-  }
-
-  fieldEl.addEventListener("focus", openThisDropdown);
-  fieldEl.addEventListener("blur", event => {
-    if (event.relatedTarget && dropdown.contains(event.relatedTarget)) return;
-    closeThisDropdown();
-  });
-
-  function selectItem(item) {
-    const insertText = `{${item.dataset.varKey}}`;
-    const start =
-      fieldEl.selectionStart != null ? fieldEl.selectionStart : fieldEl.value.length;
-    const end =
-      fieldEl.selectionEnd != null ? fieldEl.selectionEnd : fieldEl.value.length;
-    const current = fieldEl.value || "";
-    fieldEl.value = current.slice(0, start) + insertText + current.slice(end);
-    fieldEl.dispatchEvent(new Event("input"));
-
-    closeThisDropdown();
-    const cursor = start + insertText.length;
-    fieldEl.setSelectionRange(cursor, cursor);
-  }
-
-  dropdown.addEventListener("click", event => {
-    const item = event.target.closest(".var-dd-item");
-    if (!item) return;
-    selectItem(item);
-  });
+function hint(text) {
+  return DOM.el("p", "hint", text);
 }
 
-function appendTemplateFieldWithVariables(container, rowEl, vars) {
-  container.appendChild(rowEl);
-  attachVariableDropdown(rowEl, vars);
+function warning(text) {
+  const note = DOM.el("p", "note warn");
+  note.append(Icons.create("alert"), DOM.el("span", null, text));
+  return note;
 }
 
-function createBoundTextRow(label, obj, key, placeholder) {
-  const row = DOM.el("div", "field-row");
-  row.appendChild(DOM.el("label", null, label));
-  const input = document.createElement("input");
-  input.type = "text";
-  input.value = obj[key] != null ? obj[key] : "";
-  if (placeholder) input.placeholder = placeholder;
-  input.addEventListener("input", () => {
-    obj[key] = input.value;
-  });
-  row.appendChild(input);
-  return row;
+function label(key) {
+  return I18n.t(`ruleDialog.fields.${key}`);
 }
 
-function createBoundSelectRow(label, obj, key, options) {
-  const row = DOM.el("div", "field-row");
-  row.appendChild(DOM.el("label", null, label));
-  const select = document.createElement("select");
-  DOM.populateSelectOptions(select, options);
-  select.value = obj[key] || options[0][0];
-  select.addEventListener("change", () => {
-    obj[key] = select.value;
-  });
-  row.appendChild(select);
-  return row;
+function processorFields({ action, variables, eventType, refresh }, middle) {
+  const { config } = action;
+  const exposeHint =
+    action.type === "ai" ? "ruleDialog.hint.outputExposeAi" : "ruleDialog.hint.outputExposeTranslate";
+  const isReplacing = config.outputMode === "replace_field";
+  return [
+    field(
+      label("inputVariable"),
+      selectControl(config.inputVariable, variableOptions(variables), value => {
+        config.inputVariable = value;
+      })
+    ),
+    middle,
+    field(
+      label("outputMode"),
+      selectControl(
+        config.outputMode,
+        Registry.outputModeIds(eventType).map(id => [
+          id,
+          I18n.t(`ruleDialog.outputMode.${id === "replace_field" ? "replaceField" : "exposeVariable"}`)
+        ]),
+        value => {
+          config.outputMode = value;
+          refresh();
+        }
+      )
+    ),
+    hint(I18n.t(isReplacing ? "ruleDialog.hint.outputReplace" : exposeHint))
+  ];
 }
 
-function createBoundVariableSelectRow(label, obj, key, vars) {
-  const row = DOM.el("div", "field-row");
-  row.appendChild(DOM.el("label", null, label));
-  const select = document.createElement("select");
-  const validKeys = vars.map(v => v.key);
-
-  const options = vars.length
-    ? vars.map(v => [v.key, `{${v.key}} - ${varLabel(v)}`])
-    : [["", I18n.t("ruleDialog.hint.noVariables")]];
-  DOM.populateSelectOptions(select, options);
-
-  if (validKeys.indexOf(obj[key]) === -1) {
-    obj[key] = validKeys[0] || "";
-  }
-  select.value = obj[key];
-  select.addEventListener("change", () => {
-    obj[key] = select.value;
-  });
-  row.appendChild(select);
-  return row;
-}
-
-function createBoundTextareaBlock(label, obj, key) {
-  const block = DOM.el("div", "field-block");
-  block.appendChild(DOM.el("label", "block-label", label));
-  const textarea = document.createElement("textarea");
-  textarea.value = obj[key] != null ? obj[key] : "";
-  textarea.addEventListener("input", () => {
-    obj[key] = textarea.value;
-  });
-  block.appendChild(textarea);
-  return block;
-}
-
-function outputModeOptions(eventType) {
-  return Registry.outputModeIds(eventType).map(id => [
-    id,
-    id === "replace_field"
-      ? I18n.t("ruleDialog.outputMode.replaceField")
-      : I18n.t("ruleDialog.outputMode.exposeVariable")
-  ]);
-}
-
-function outputModeHint(actionType, mode) {
-  if (mode === "replace_field") return I18n.t("ruleDialog.hint.outputReplace");
-  return actionType === "translate"
-    ? I18n.t("ruleDialog.hint.outputExposeTranslate")
-    : I18n.t("ruleDialog.hint.outputExposeAi");
-}
-
-function searchEngineOptions() {
-  return Registry.SEARCH_ENGINES.map(([id]) => [id, I18n.t(`searchEngines.${id}`)]);
-}
-
-function langOptions() {
-  return Registry.LANG_OPTIONS.map(([code]) => [code, I18n.t(`languages.${code}`)]);
-}
-
-function conditionOperatorOptions(operators) {
-  return operators.map(op => [op, I18n.t(`conditions.operators.${op}`)]);
-}
-
-function buildTemplateTextareaFields(container, action, config, vars) {
-  appendTemplateFieldWithVariables(
-    container,
-    createBoundTextareaBlock(I18n.t("ruleDialog.fields.text"), config, "text"),
-    vars
-  );
-  if (action.type === "text_replacer") {
-    container.appendChild(DOM.el("p", "hint", I18n.t("ruleDialog.hint.textReplacer")));
-  }
-}
-
-function buildRunTaskFields(container, action, config, vars) {
-  container.appendChild(
-    createBoundTextRow(
-      I18n.t("ruleDialog.fields.task"),
-      config,
-      "task",
-      I18n.t("ruleDialog.fields.taskPlaceholder")
+const ACTION_FIELDS = {
+  text_replacer: ({ template }) => [
+    field(label("text"), template("textarea", "text")),
+    hint(I18n.t("ruleDialog.hint.textReplacer"))
+  ],
+  clipboard: ({ template }) => [field(label("text"), template("textarea", "text"))],
+  run_task: ({ action, template }) => [
+    field(label("task"), textControl("input", action.config, "task", label("taskPlaceholder"))),
+    field("%par1", template("input", "par1")),
+    field("%par2", template("input", "par2"))
+  ],
+  open_app: ({ action }) => [
+    field(
+      label("package"),
+      textControl("input", action.config, "package", label("packagePlaceholder"))
     )
-  );
-  appendTemplateFieldWithVariables(
-    container,
-    createBoundTextRow("%par1", config, "par1"),
-    vars
-  );
-  appendTemplateFieldWithVariables(
-    container,
-    createBoundTextRow("%par2", config, "par2"),
-    vars
-  );
-}
-
-function buildOpenAppFields(container, action, config) {
-  container.appendChild(
-    createBoundTextRow(
-      I18n.t("ruleDialog.fields.package"),
-      config,
-      "package",
-      I18n.t("ruleDialog.fields.packagePlaceholder")
-    )
-  );
-}
-
-function buildAiFields(container, action, config, vars, draft) {
-  container.appendChild(
-    createBoundVariableSelectRow(
-      I18n.t("ruleDialog.fields.inputVariable"),
-      config,
-      "inputVariable",
-      vars
-    )
-  );
-  container.appendChild(
-    createBoundTextareaBlock(
-      I18n.t("ruleDialog.fields.systemInstructions"),
-      config,
-      "systemInstructions"
-    )
-  );
-  container.appendChild(
-    createBoundSelectRow(
-      I18n.t("ruleDialog.fields.outputMode"),
-      config,
-      "outputMode",
-      outputModeOptions(draft.event.type)
-    )
-  );
-  container.appendChild(DOM.el("p", "hint", outputModeHint("ai", config.outputMode)));
-  if (!SettingsModel.isGeminiConfigured()) {
-    container.appendChild(
-      DOM.el("p", "hint hint-warn", I18n.t("ruleDialog.hint.geminiMissing"))
-    );
-  }
-}
-
-function buildTranslateFields(container, action, config, vars, draft) {
-  container.appendChild(
-    createBoundVariableSelectRow(
-      I18n.t("ruleDialog.fields.inputVariable"),
-      config,
-      "inputVariable",
-      vars
-    )
-  );
-  container.appendChild(
-    createBoundSelectRow(I18n.t("ruleDialog.fields.language"), config, "language", langOptions())
-  );
-  container.appendChild(
-    createBoundSelectRow(
-      I18n.t("ruleDialog.fields.outputMode"),
-      config,
-      "outputMode",
-      outputModeOptions(draft.event.type)
-    )
-  );
-  container.appendChild(
-    DOM.el("p", "hint", outputModeHint("translate", config.outputMode))
-  );
-}
-
-function buildSearchFields(container, action, config, vars) {
-  container.appendChild(
-    createBoundSelectRow(I18n.t("ruleDialog.fields.engine"), config, "engine", searchEngineOptions())
-  );
-  appendTemplateFieldWithVariables(
-    container,
-    createBoundTextRow(I18n.t("ruleDialog.fields.query"), config, "query", "{input}"),
-    vars
-  );
-}
-
-function buildOpenUrlFields(container, action, config, vars) {
-  appendTemplateFieldWithVariables(
-    container,
-    createBoundTextRow(I18n.t("ruleDialog.fields.url"), config, "url", "https://..."),
-    vars
-  );
-}
-
-function buildNotificationFields(container, action, config, vars) {
-  appendTemplateFieldWithVariables(
-    container,
-    createBoundTextRow(I18n.t("ruleDialog.fields.title"), config, "title"),
-    vars
-  );
-  appendTemplateFieldWithVariables(
-    container,
-    createBoundTextareaBlock(I18n.t("ruleDialog.fields.message"), config, "body"),
-    vars
-  );
-}
-
-const ACTION_FIELD_BUILDERS = {
-  text_replacer: buildTemplateTextareaFields,
-  clipboard: buildTemplateTextareaFields,
-  run_task: buildRunTaskFields,
-  open_app: buildOpenAppFields,
-  ai: buildAiFields,
-  translate: buildTranslateFields,
-  search: buildSearchFields,
-  open_url: buildOpenUrlFields,
-  notification: buildNotificationFields
+  ],
+  open_url: ({ template }) => [field(label("url"), template("input", "url", "https://"))],
+  notification: ({ template }) => [
+    field(label("title"), template("input", "title")),
+    field(label("message"), template("textarea", "body"))
+  ],
+  search: ({ action, template }) => [
+    field(
+      label("engine"),
+      selectControl(
+        action.config.engine,
+        Registry.SEARCH_ENGINES.map(id => [id, I18n.t(`searchEngines.${id}`)]),
+        value => {
+          action.config.engine = value;
+        }
+      )
+    ),
+    field(label("query"), template("input", "query", "{input}"))
+  ],
+  translate: context =>
+    processorFields(
+      context,
+      field(
+        label("language"),
+        selectControl(
+          context.action.config.language,
+          Registry.LANGUAGES.map(code => [code, I18n.t(`languages.${code}`)]),
+          value => {
+            context.action.config.language = value;
+          }
+        )
+      )
+    ),
+  ai: context => [
+    ...processorFields(
+      context,
+      field(
+        label("systemInstructions"),
+        textControl("textarea", context.action.config, "systemInstructions")
+      )
+    ),
+    ...(SettingsModel.isGeminiConfigured() ? [] : [warning(I18n.t("ruleDialog.hint.geminiMissing"))])
+  ]
 };
 
-function buildActionConfigFields(container, action, draft, actionIndex) {
-  container.innerHTML = "";
-  const vars = Registry.availableVariablesAt(draft, actionIndex);
-  const builder = ACTION_FIELD_BUILDERS[action.type];
-  if (builder) builder(container, action, action.config, vars, draft);
+function sectionTitle(icon, text) {
+  const title = DOM.el("legend", "editor-title");
+  const mark = DOM.el("span", "rail-mark");
+  mark.appendChild(Icons.create(icon));
+  title.append(mark, DOM.el("span", null, text));
+  return { title, mark };
 }
 
-function renderConditionsList(container, draft) {
-  container.innerHTML = "";
-  const eventType = draft.event.type;
-  const fields = Registry.conditionFieldsOfEvent(eventType);
+function section(icon, titleKey, ...content) {
+  const node = DOM.el("fieldset", "editor-section");
+  const { title, mark } = sectionTitle(icon, I18n.t(titleKey));
+  node.append(title, ...content);
+  return { node, mark };
+}
 
-  if (draft.conditions.length === 0) {
-    container.appendChild(
-      DOM.el("li", "empty-hint", I18n.t("ruleDialog.noConditions"))
-    );
+function setSaving(isSaving) {
+  saveBtn.disabled = isSaving;
+  DOM.setText(saveBtn, I18n.t(isSaving ? "ruleDialog.saving" : "ruleDialog.save"));
+}
+
+function open(draft, { isEdit, onSave }) {
+  const shell = Dialog.createShell({
+    kind: "sheet",
+    title: I18n.t(isEdit ? "ruleDialog.titleEdit" : "ruleDialog.titleNew")
+  });
+  const variableBar = VariableBar.create();
+  const cards = new WeakMap();
+
+  const eventSelect = DOM.el("select", "control");
+  const conditionList = DOM.el("ul", "editor-list");
+  const actionList = DOM.el("ul", "editor-list");
+
+  function reflow(mutate) {
+    Motion.reflow(shell.body, REFLOW_TARGETS, mutate, { unfold: true });
   }
 
-  draft.conditions.forEach((cond, index) => {
-    const card = DOM.el("li", "action-card");
-    const head = DOM.el("header", "action-card-head");
-    head.appendChild(
-      DOM.el("span", "hint", I18n.t("ruleDialog.conditionN", { n: index + 1 }))
-    );
+  function cardFor(item, fill, index) {
+    if (!cards.has(item)) cards.set(item, DOM.el("li", "editor-card"));
+    const card = cards.get(item);
+    fill(card, item, index);
+    return card;
+  }
 
-    const delBtn = Icons.iconButton(
-      "icon-btn danger",
-      "trash",
-      I18n.t("ruleDialog.removeCondition")
-    );
-    delBtn.addEventListener("click", () => {
-      draft.conditions.splice(index, 1);
-      renderConditionsList(container, draft);
-    });
-    head.appendChild(delBtn);
-    card.appendChild(head);
+  function fillList(list, items, fill, emptyKey) {
+    const nodes = items.length
+      ? items.map((item, index) => cardFor(item, fill, index))
+      : [DOM.el("li", "editor-empty hint", I18n.t(emptyKey))];
+    DOM.sync(list, nodes);
+  }
 
-    const fieldsWrap = DOM.el("div", "action-card-fields");
+  function fillCondition(card, condition, index) {
+    const eventType = draft.event.type;
+    const operators = Registry.allowedOperatorsForEvent(eventType, condition.field);
 
-    const fieldRow = DOM.el("div", "field-row");
-    fieldRow.appendChild(DOM.el("label", null, I18n.t("ruleDialog.fields.variable")));
-    const fieldSelect = document.createElement("select");
-    DOM.populateSelectOptions(
-      fieldSelect,
-      fields.map(v => [v.key, `{${v.key}} - ${varLabel(v)}`])
-    );
-    fieldSelect.value = cond.field || fields[0].key;
-    fieldSelect.addEventListener("change", () => {
-      cond.field = fieldSelect.value;
-      const operators = Registry.allowedOperatorsForEvent(eventType, cond.field);
-      if (operators.indexOf(cond.operator) === -1) {
-        cond.operator = operators[0];
-      }
-      renderConditionsList(container, draft);
-    });
-    fieldRow.appendChild(fieldSelect);
-    fieldsWrap.appendChild(fieldRow);
-
-    const opRow = DOM.el("div", "field-row");
-    opRow.appendChild(DOM.el("label", null, I18n.t("ruleDialog.fields.operator")));
-    const operators = Registry.allowedOperatorsForEvent(eventType, cond.field);
-    if (operators.length === 1) {
-      cond.operator = operators[0];
-      const lockedOp = DOM.el("span", "condition-op-label");
-      lockedOp.innerHTML = `<span class="condition-op-text">${I18n.t(
-        `conditions.operators.${operators[0]}`
-      )}</span><span class="condition-op-lock">${Icons.getSvg("lock")}</span>`;
-      opRow.appendChild(lockedOp);
-    } else {
-      const opSelect = document.createElement("select");
-      DOM.populateSelectOptions(opSelect, conditionOperatorOptions(operators));
-      opSelect.value = operators.indexOf(cond.operator) !== -1 ? cond.operator : operators[0];
-      cond.operator = opSelect.value;
-      opSelect.addEventListener("change", () => {
-        cond.operator = opSelect.value;
+    const head = DOM.el("header", "editor-card-head");
+    const removeBtn = Icons.button("icon-btn danger", "trash", I18n.t("ruleDialog.removeCondition"));
+    removeBtn.addEventListener("click", () => {
+      reflow(() => {
+        draft.conditions.splice(index, 1);
+        renderConditions();
       });
-      opRow.appendChild(opSelect);
-    }
-    fieldsWrap.appendChild(opRow);
-
-    const valRow = DOM.el("div", "field-row");
-    valRow.appendChild(DOM.el("label", null, I18n.t("ruleDialog.fields.value")));
-    const valInput = document.createElement("input");
-    valInput.type = "text";
-    valInput.value = cond.value;
-    const fieldMeta = fields.find(v => v.key === cond.field);
-    valInput.placeholder =
-      (fieldMeta && varExample(fieldMeta)) || I18n.t("ruleDialog.fields.valuePlaceholder");
-    valInput.addEventListener("input", () => {
-      cond.value = valInput.value;
     });
-    valRow.appendChild(valInput);
-    fieldsWrap.appendChild(valRow);
+    head.append(DOM.el("strong", null, I18n.t("ruleDialog.conditionN", { n: index + 1 })), removeBtn);
 
-    card.appendChild(fieldsWrap);
-    container.appendChild(card);
-  });
-}
+    const operatorSelect = selectControl(
+      condition.operator,
+      operators.map(id => [id, I18n.t(`conditions.operators.${id}`)]),
+      value => {
+        condition.operator = value;
+      }
+    );
+    operatorSelect.disabled = operators.length === 1;
 
-function renderActionsList(container, draft) {
-  container.innerHTML = "";
-  purgePortaledVarDropdowns();
-  const allowedTypes = Registry.allowedActionTypesForEvent(draft.event.type);
+    const grid = DOM.el("div", "editor-pair");
+    grid.append(
+      field(
+        label("variable"),
+        selectControl(
+          condition.field,
+          variableOptions(Registry.conditionFieldsOfEvent(eventType)),
+          value => {
+            condition.field = value;
+            const allowed = Registry.allowedOperatorsForEvent(eventType, value);
+            if (!allowed.includes(condition.operator)) [condition.operator] = allowed;
+            renderConditions();
+          }
+        )
+      ),
+      field(label("operator"), operatorSelect)
+    );
 
-  if (draft.actions.length === 0) {
-    container.appendChild(DOM.el("li", "empty-hint", I18n.t("ruleDialog.noActions")));
+    card.replaceChildren(
+      head,
+      grid,
+      field(
+        label("value"),
+        textControl("input", condition, "value", valueExample(condition.field))
+      )
+    );
   }
 
-  draft.actions.forEach((action, index) => {
-    const card = DOM.el("li", "action-card");
-    const head = DOM.el("header", "action-card-head");
+  function fillAction(card, action, index) {
+    const eventType = draft.event.type;
+    const variables = Registry.availableVariablesAt(draft, index);
 
-    const typeSelect = document.createElement("select");
-    DOM.populateSelectOptions(
+    const head = DOM.el("header", "editor-card-head");
+    const typeSelect = selectControl(
+      action.type,
+      Registry.allowedActionTypesForEvent(eventType).map(type => [type, I18n.t(`actions.${type}`)]),
+      type => {
+        reflow(() => {
+          action.type = type;
+          action.config = Registry.defaultActionConfig(type, eventType);
+          renderActions();
+        });
+      }
+    );
+
+    function moveButton(icon, titleKey, delta) {
+      const button = Icons.button("icon-btn", icon, I18n.t(titleKey));
+      button.disabled = !draft.actions[index + delta];
+      button.addEventListener("click", () => {
+        reflow(() => {
+          RuleDialogModel.moveItem(draft.actions, index, delta);
+          renderActions();
+        });
+      });
+      return button;
+    }
+
+    const removeBtn = Icons.button("icon-btn danger", "trash", I18n.t("ruleDialog.removeAction"));
+    removeBtn.addEventListener("click", () => {
+      reflow(() => {
+        draft.actions.splice(index, 1);
+        renderActions();
+      });
+    });
+
+    head.append(
       typeSelect,
-      allowedTypes.map(type => [type, I18n.t(`actions.${type}`)])
+      moveButton("up", "ruleDialog.moveUp", -1),
+      moveButton("down", "ruleDialog.moveDown", 1),
+      removeBtn
     );
-    typeSelect.value = action.type;
-    typeSelect.addEventListener("change", () => {
-      action.type = typeSelect.value;
-      action.config = Registry.defaultActionConfig(action.type, draft.event.type);
-      renderActionsList(container, draft);
-    });
-    head.appendChild(typeSelect);
 
-    const moveControls = DOM.el("div", "action-card-move");
-    const upBtn = Icons.iconButton("icon-btn", "up", I18n.t("ruleDialog.moveUp"));
-    upBtn.disabled = index === 0;
-    upBtn.addEventListener("click", () => {
-      if (index === 0) return;
-      const tmp = draft.actions[index - 1];
-      draft.actions[index - 1] = draft.actions[index];
-      draft.actions[index] = tmp;
-      renderActionsList(container, draft);
-    });
-    const downBtn = Icons.iconButton("icon-btn", "down", I18n.t("ruleDialog.moveDown"));
-    downBtn.disabled = index === draft.actions.length - 1;
-    downBtn.addEventListener("click", () => {
-      if (index === draft.actions.length - 1) return;
-      const tmp = draft.actions[index + 1];
-      draft.actions[index + 1] = draft.actions[index];
-      draft.actions[index] = tmp;
-      renderActionsList(container, draft);
-    });
-    const delBtn = Icons.iconButton(
-      "icon-btn danger",
-      "trash",
-      I18n.t("ruleDialog.removeAction")
+    const context = {
+      action,
+      variables,
+      eventType,
+      refresh: () => reflow(renderActions),
+      template: (tag, key, placeholder) =>
+        variableBar.bind(textControl(tag, action.config, key, placeholder), variables)
+    };
+    card.replaceChildren(head, ...ACTION_FIELDS[action.type](context));
+  }
+
+  function renderConditions() {
+    fillList(conditionList, draft.conditions, fillCondition, "ruleDialog.noConditions");
+  }
+
+  function renderActions() {
+    draft.actions.forEach((action, index) =>
+      RuleDialogModel.normalizeProcessor(draft, action, index)
     );
-    delBtn.addEventListener("click", () => {
-      draft.actions.splice(index, 1);
-      renderActionsList(container, draft);
-    });
-    moveControls.appendChild(upBtn);
-    moveControls.appendChild(downBtn);
-    moveControls.appendChild(delBtn);
-    head.appendChild(moveControls);
-    card.appendChild(head);
+    fillList(actionList, draft.actions, fillAction, "ruleDialog.noActions");
+  }
 
-    const fields = DOM.el("div", "action-card-fields");
-    buildActionConfigFields(fields, action, draft, index);
-    card.appendChild(fields);
-
-    container.appendChild(card);
-  });
-}
-
-function sectionLabel(number, text) {
-  const label = DOM.el("legend", "editor-section-label");
-  if (number != null) label.appendChild(DOM.el("span", "n", `${number}`));
-  label.appendChild(document.createTextNode(text));
-  label.appendChild(DOM.el("span", "editor-section-label-line"));
-  return label;
-}
-
-function open(draft, isEdit, callbacks) {
-  initGlobalDropdownDismissal();
-  Dialog.close();
-
-  const overlay = DOM.el("div", "dialog-overlay");
-  const dialogEl = DOM.el("div", "dialog wide");
-
-  const head = DOM.el("header", "dialog-head");
-  const headText = DOM.el("div", "dialog-head-text");
-  headText.appendChild(
-    DOM.el("strong", null, isEdit ? I18n.t("ruleDialog.titleEdit") : I18n.t("ruleDialog.titleNew"))
-  );
-  headText.appendChild(DOM.el("span", "dialog-head-sub", I18n.t("ruleDialog.subtitle")));
-  head.appendChild(headText);
-  const closeBtn = Icons.iconButton("dialog-close", "close", I18n.t("ruleDialog.close"));
-  closeBtn.addEventListener("click", () => Dialog.close());
-  head.appendChild(closeBtn);
-  dialogEl.appendChild(head);
-
-  const body = DOM.el("div", "dialog-body");
-  dialogEl.appendChild(body);
-
-  const infoSection = DOM.el("fieldset", "editor-section");
-  infoSection.appendChild(sectionLabel(null, I18n.t("ruleDialog.sections.info")));
-  const nameRow = DOM.el("div", "field-row");
-  nameRow.appendChild(DOM.el("label", null, I18n.t("ruleDialog.fields.name")));
-  const nameInput = document.createElement("input");
-  nameInput.type = "text";
-  nameInput.value = draft.name;
-  nameInput.placeholder = I18n.t("ruleDialog.fields.namePlaceholder");
-  nameRow.appendChild(nameInput);
-  infoSection.appendChild(nameRow);
-  body.appendChild(infoSection);
-
-  const eventSection = DOM.el("fieldset", "editor-section");
-  eventSection.appendChild(sectionLabel(1, I18n.t("ruleDialog.sections.event")));
-  const providerRow = DOM.el("div", "field-row");
-  providerRow.appendChild(DOM.el("label", null, I18n.t("ruleDialog.fields.provider")));
-  const providerSelect = document.createElement("select");
-  DOM.populateSelectOptions(
-    providerSelect,
-    Object.keys(Registry.PROVIDER_REGISTRY).map(id => [id, I18n.t(`providers.${id}.name`)])
-  );
-  providerSelect.value = draft.provider;
-  providerRow.appendChild(providerSelect);
-  eventSection.appendChild(providerRow);
-
-  const eventRow = DOM.el("div", "field-row");
-  eventRow.appendChild(DOM.el("label", null, I18n.t("ruleDialog.fields.event")));
-  const eventSelect = document.createElement("select");
-  eventRow.appendChild(eventSelect);
-  eventSection.appendChild(eventRow);
-
-  body.appendChild(eventSection);
-
-  function refreshEventOptions() {
+  function renderEvent() {
+    Icons.set(eventSection.mark, Registry.PROVIDER_REGISTRY[draft.provider].icon);
     DOM.populateSelectOptions(
       eventSelect,
-      Registry.eventsOfProvider(providerSelect.value).map(type => [
-        type,
-        I18n.t(`events.${type}`)
-      ])
+      Registry.eventsOfProvider(draft.provider).map(type => [type, I18n.t(`events.${type}`)])
     );
-    const stillValid =
-      draft.event.type &&
-      Registry.PROVIDER_REGISTRY[providerSelect.value].events[draft.event.type];
-    eventSelect.value = stillValid
-      ? draft.event.type
-      : Registry.eventsOfProvider(providerSelect.value)[0];
-    draft.event.type = eventSelect.value;
+    eventSelect.value = draft.event.type;
   }
-  refreshEventOptions();
 
-  const condSection = DOM.el("fieldset", "editor-section");
-  condSection.appendChild(sectionLabel(2, I18n.t("ruleDialog.sections.conditions")));
-  const condList = DOM.el("ul", "action-card-list");
-  condSection.appendChild(condList);
-  const addCondBtn = DOM.el("button", "add-row-btn");
-  addCondBtn.type = "button";
-  addCondBtn.innerHTML = `${Icons.getSvg("plus")}<span>${I18n.t("ruleDialog.addCondition")}</span>`;
-  addCondBtn.addEventListener("click", () => {
-    const field = Registry.defaultConditionField(draft.event.type);
-    const operators = Registry.allowedOperatorsForEvent(draft.event.type, field);
-    draft.conditions.push({
-      field,
-      operator: operators.length === 1 ? operators[0] : "contains",
-      value: ""
-    });
-    renderConditionsList(condList, draft);
-  });
-  condSection.appendChild(addCondBtn);
-  body.appendChild(condSection);
-
-  const actSection = DOM.el("fieldset", "editor-section");
-  actSection.appendChild(sectionLabel(3, I18n.t("ruleDialog.sections.actions")));
-  const actList = DOM.el("ul", "action-card-list");
-  actSection.appendChild(actList);
-  const addActBtn = DOM.el("button", "add-row-btn");
-  addActBtn.type = "button";
-  addActBtn.innerHTML = `${Icons.getSvg("plus")}<span>${I18n.t("ruleDialog.addAction")}</span>`;
-  addActBtn.addEventListener("click", () => {
-    const allowedTypes = Registry.allowedActionTypesForEvent(draft.event.type);
-    const defaultType =
-      allowedTypes.indexOf("text_replacer") !== -1 ? "text_replacer" : allowedTypes[0];
-    draft.actions.push({
-      type: defaultType,
-      config: Registry.defaultActionConfig(defaultType, draft.event.type)
-    });
-    renderActionsList(actList, draft);
-  });
-  actSection.appendChild(addActBtn);
-  body.appendChild(actSection);
-
-  function refreshEventDependents() {
-    delete draft.event.matchField;
-    const locked = Registry.isLockedConditionEvent(draft.event.type);
-    const validFields = Registry.conditionFieldsOfEvent(draft.event.type).map(v => v.key);
-
-    draft.conditions.forEach(cond => {
-      if (!cond.field || validFields.indexOf(cond.field) === -1) {
-        cond.field = Registry.defaultConditionField(draft.event.type);
-      }
-      const operators = Registry.allowedOperatorsForEvent(draft.event.type, cond.field);
-      if (operators.indexOf(cond.operator) === -1) {
-        cond.operator = operators[0];
-      }
-    });
-
-    if (locked && draft.conditions.length === 0) {
-      const field = Registry.defaultConditionField(draft.event.type);
-      const operators = Registry.allowedOperatorsForEvent(draft.event.type, field);
-      draft.conditions.push({ field, operator: operators[0], value: "" });
-    }
-
-    renderConditionsList(condList, draft);
-    addCondBtn.style.display = "flex";
-
-    const allowedTypes = Registry.allowedActionTypesForEvent(draft.event.type);
-    const beforeCount = draft.actions.length;
-    draft.actions = draft.actions.filter(action => allowedTypes.indexOf(action.type) !== -1);
-
-    draft.actions.forEach((action, idx) => {
-      if (action.type === "ai" || action.type === "translate") {
-        if (!locked && action.config.outputMode === "replace_field") {
-          action.config.outputMode = "expose_variable";
-        }
-        const availableKeys = Registry.availableVariablesAt(draft, idx).map(v => v.key);
-        if (availableKeys.indexOf(action.config.inputVariable) === -1) {
-          action.config.inputVariable = availableKeys[0] || "";
-        }
-      }
-    });
-
-    const removedCount = beforeCount - draft.actions.length;
-    renderActionsList(actList, draft);
-    if (removedCount > 0) {
-      Toast.show(I18n.t("ruleDialog.toast.actionsRemoved", { count: removedCount }), true);
+  function applyEvent() {
+    const removed = RuleDialogModel.normalizeForEvent(draft);
+    renderEvent();
+    renderConditions();
+    renderActions();
+    if (removed) {
+      Toast.show(I18n.t("ruleDialog.toast.actionsRemoved", { count: removed, n: removed }), true);
     }
   }
 
-  providerSelect.addEventListener("change", () => {
-    draft.provider = providerSelect.value;
-    refreshEventOptions();
-    refreshEventDependents();
-  });
+  function addButton(key, onClick) {
+    const button = Icons.labeled("add-btn", "plus", I18n.t(key));
+    button.addEventListener("click", onClick);
+    return button;
+  }
+
+  function addItem(list, items, create, render) {
+    reflow(() => {
+      items.push(create(draft.event.type));
+      render();
+    });
+    list.lastElementChild.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  const eventGrid = DOM.el("div", "editor-grid editor-pair");
+  eventGrid.append(
+    field(
+      label("provider"),
+      selectControl(
+        draft.provider,
+        Registry.PROVIDER_IDS.map(id => [id, I18n.t(`providers.${id}.name`)]),
+        provider => {
+          reflow(() => {
+            RuleDialogModel.setProvider(draft, provider);
+            applyEvent();
+          });
+        }
+      )
+    ),
+    field(label("event"), eventSelect)
+  );
   eventSelect.addEventListener("change", () => {
-    draft.event.type = eventSelect.value;
-    refreshEventDependents();
+    reflow(() => {
+      draft.event.type = eventSelect.value;
+      applyEvent();
+    });
   });
 
-  refreshEventDependents();
+  const nameField = field(
+    label("name"),
+    textControl("input", draft, "name", label("namePlaceholder"))
+  );
+  nameField.classList.add("editor-grid");
 
-  const foot = DOM.el("footer", "dialog-foot");
-  const cancelBtn = DOM.el("button", "btn btn-ghost", I18n.t("ruleDialog.cancel"));
-  cancelBtn.type = "button";
-  cancelBtn.addEventListener("click", () => Dialog.close());
-  const saveBtn = DOM.el("button", "btn btn-accent", I18n.t("ruleDialog.save"));
-  saveBtn.type = "button";
-  saveBtn.addEventListener("click", async () => {
-    const name = nameInput.value.trim();
-    if (!name) {
-      Toast.show(I18n.t("ruleDialog.toast.nameRequired"), true);
-      return;
-    }
-    if (draft.actions.length === 0) {
-      Toast.show(I18n.t("ruleDialog.toast.actionRequired"), true);
-      return;
-    }
-    if (Registry.isLockedConditionEvent(draft.event.type)) {
-      const inputCond = draft.conditions.find(c => c.field === "input");
-      if (!inputCond || !inputCond.value || !inputCond.value.trim()) {
-        Toast.show(I18n.t("ruleDialog.toast.triggerRequired"), true);
-        return;
-      }
-    }
-    draft.name = name;
-    const response = await callbacks.onSave(draft);
-    if (response.ok !== false) Dialog.close();
-  });
-  foot.appendChild(cancelBtn);
-  foot.appendChild(saveBtn);
-  dialogEl.appendChild(foot);
+  const eventSection = section("signal", "ruleDialog.sections.event", eventGrid);
+  const conditionSection = section(
+    "filter",
+    "ruleDialog.sections.conditions",
+    conditionList,
+    addButton("ruleDialog.addCondition", () =>
+      addItem(conditionList, draft.conditions, RuleDialogModel.createCondition, renderConditions)
+    )
+  );
+  const actionSection = section(
+    "bolt",
+    "ruleDialog.sections.actions",
+    actionList,
+    addButton("ruleDialog.addAction", () =>
+      addItem(actionList, draft.actions, RuleDialogModel.createAction, renderActions)
+    )
+  );
 
-  overlay.appendChild(dialogEl);
-  overlay.addEventListener("click", event => {
-    if (event.target === overlay) Dialog.close();
-  });
+  saveBtn = Dialog.createButton("accent", I18n.t("ruleDialog.save"), onSave);
+  shell.body.append(nameField, eventSection.node, conditionSection.node, actionSection.node);
+  shell.foot.before(variableBar.bar);
+  shell.foot.append(Dialog.createButton("quiet", I18n.t("ruleDialog.cancel"), Dialog.close), saveBtn);
 
-  Dialog.open(overlay);
-  Dialog.onCloseOnce(purgePortaledVarDropdowns);
-  Scrollbar.attachDialogScrollbar(dialogEl);
+  applyEvent();
+  Dialog.open(shell);
 }
 
-export default { open };
+export default { open, setSaving };

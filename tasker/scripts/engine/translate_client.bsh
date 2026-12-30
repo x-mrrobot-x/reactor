@@ -1,0 +1,33 @@
+import java.net.URLEncoder;
+import okhttp3.Request;
+import okhttp3.Response;
+import org.json.JSONArray;
+
+String TRANSLATE_URL = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&dt=t";
+
+String readTranslation(String body) {
+    JSONArray sentences = new JSONArray(body).getJSONArray(0);
+    StringBuilder result = new StringBuilder();
+    for (int i = 0; i < sentences.length(); i++) {
+        result.append(sentences.getJSONArray(i).getString(0));
+    }
+    return result.toString();
+}
+
+Object translate(String text, String language) {
+    String url = TRANSLATE_URL + "&tl=" + language + "&q=" + URLEncoder.encode(text, "UTF-8");
+    Object outcome = Outcome(null, reactorText("translate.serverError", null));
+    try {
+        Response response = httpClient.newCall(new Request.Builder().url(url).build()).execute();
+        try {
+            if (response.isSuccessful()) outcome = Outcome(readTranslation(response.body().string()), null);
+            else logError("a tradução respondeu HTTP " + response.code());
+        } finally {
+            response.close();
+        }
+    } catch (Exception error) {
+        if (alive.get()) logError("falha na tradução: " + describeError(error));
+        outcome = Outcome(null, reactorText("translate.unexpected", null));
+    }
+    return outcome;
+}

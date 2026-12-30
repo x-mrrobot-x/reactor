@@ -1,174 +1,115 @@
 import DOM from "../lib/dom.js";
 
-const SCROLL_IDLE_MS = 1000;
-const SCROLL_THUMB_MIN_HEIGHT = 30;
-const DIALOG_SCROLLBAR_INSET = 6;
+const IDLE_MS = 1000;
+const THUMB_MIN_HEIGHT = 30;
+const PAGE_INSET = { x: 3, y: 4 };
+const DIALOG_INSET = 4;
 
-function createScrollbar({ extraClass, getTrackRect } = {}) {
-  const track = DOM.el(
-    "div",
-    ["custom-scrollbar", extraClass].filter(Boolean).join(" ")
-  );
-  const thumb = DOM.el("div", "custom-scrollbar-thumb");
+let scroller = null;
+let detachDialogScrollbar = null;
+
+function createScrollbar(target, getTrackInsets, className = "") {
+  const track = DOM.el("div", `scrollbar ${className}`);
+  const thumb = DOM.el("div", "scrollbar-thumb");
   track.appendChild(thumb);
   document.body.appendChild(track);
 
   let hideTimer = null;
-  let ticking = false;
-  let container = null;
-  let resizeObserver = null;
+  let frame = 0;
 
   function updateThumb() {
-    if (!container) return;
-    const { scrollTop, scrollHeight, clientHeight } = container;
-    if (scrollHeight <= clientHeight) {
-      thumb.style.display = "none";
+    frame = 0;
+    const { scrollTop, scrollHeight, clientHeight } = target;
+    const range = scrollHeight - clientHeight;
+    if (range <= 0) {
+      thumb.style.height = "0";
       return;
     }
     const trackHeight = track.clientHeight;
-    const thumbHeight = Math.max(
-      trackHeight * (clientHeight / scrollHeight),
-      SCROLL_THUMB_MIN_HEIGHT
-    );
-    const maxScrollTop = scrollHeight - clientHeight;
-    const thumbTop =
-      maxScrollTop > 0
-        ? (scrollTop / maxScrollTop) * (trackHeight - thumbHeight)
-        : 0;
-    thumb.style.display = "block";
-    thumb.style.height = `${thumbHeight / 10}rem`;
-    thumb.style.transform = `translate3d(0, ${thumbTop / 10}rem, 0)`;
+    const height = Math.max(trackHeight * (clientHeight / scrollHeight), THUMB_MIN_HEIGHT);
+    const top = (scrollTop / range) * (trackHeight - height);
+    thumb.style.height = DOM.rem(height);
+    thumb.style.transform = `translate3d(0, ${DOM.rem(top)}, 0)`;
   }
 
   function updatePosition() {
-    if (getTrackRect) {
-      const r = getTrackRect();
-      track.style.top = `${r.top / 10}rem`;
-      track.style.right = `${r.right / 10}rem`;
-      track.style.bottom = `${r.bottom / 10}rem`;
-    }
+    const { top, right, bottom } = getTrackInsets();
+    track.style.inset = `${DOM.rem(top)} ${DOM.rem(right)} ${DOM.rem(bottom)} auto`;
     updateThumb();
   }
 
-  function scheduleThumbUpdate() {
-    if (ticking) return;
-    ticking = true;
-    requestAnimationFrame(() => {
-      updateThumb();
-      ticking = false;
-    });
-  }
-
   function onScroll() {
-    track.classList.add("is-visible");
-    scheduleThumbUpdate();
+    if (!hideTimer) track.classList.add("visible");
     clearTimeout(hideTimer);
-    hideTimer = setTimeout(
-      () => track.classList.remove("is-visible"),
-      SCROLL_IDLE_MS
-    );
+    hideTimer = setTimeout(() => {
+      hideTimer = null;
+      track.classList.remove("visible");
+    }, IDLE_MS);
+    if (!frame) frame = requestAnimationFrame(updateThumb);
   }
 
-  function attach(target) {
-    container = target;
-    updatePosition();
-    container.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", updatePosition);
-    window.addEventListener("orientationchange", updatePosition);
-    if ("ResizeObserver" in window) {
-      resizeObserver = new ResizeObserver(updatePosition);
-      resizeObserver.observe(container);
-    }
-  }
+  const observer = new ResizeObserver(updatePosition);
+  observer.observe(target);
+  target.addEventListener("scroll", onScroll, { passive: true });
 
-  function detach() {
-    if (!container) return;
-    container.removeEventListener("scroll", onScroll);
-    window.removeEventListener("resize", updatePosition);
-    window.removeEventListener("orientationchange", updatePosition);
-    resizeObserver?.disconnect();
+  return function detach() {
+    observer.disconnect();
+    target.removeEventListener("scroll", onScroll);
+    cancelAnimationFrame(frame);
     clearTimeout(hideTimer);
     track.remove();
-    container = null;
-  }
-
-  return { attach, detach, updatePosition, updateThumb };
+  };
 }
 
-function setCssVar(name, px) {
-  document.documentElement.style.setProperty(name, `${px / 10}rem`);
+function getScrollTop() {
+  return scroller.scrollTop;
 }
 
-let headerEl = null;
-let scrollContainerEl = null;
-
-function updateHeaderHeightVar() {
-  if (!headerEl) return;
-  setCssVar("--header-height", headerEl.getBoundingClientRect().height);
+function setScrollTop(value) {
+  scroller.scrollTop = value;
 }
 
-let pageScrollbar = null;
-let headerResizeObserver = null;
-
-function updateScrollMetrics() {
-  updateHeaderHeightVar();
-  pageScrollbar?.updateThumb();
+function scrollToTop() {
+  scroller.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-function resetContentScroll() {
-  scrollContainerEl?.scrollTo({ top: 0, left: 0, behavior: "auto" });
-  updateScrollMetrics();
+function teardownDialogScrollbar() {
+  detachDialogScrollbar?.();
+  detachDialogScrollbar = null;
+}
+
+function attachDialogScrollbar(target) {
+  teardownDialogScrollbar();
+  const getTrackInsets = () => {
+    const rect = target.getBoundingClientRect();
+    return {
+      top: rect.top + DIALOG_INSET,
+      right: window.innerWidth - rect.right + DIALOG_INSET,
+      bottom: window.innerHeight - rect.bottom + DIALOG_INSET
+    };
+  };
+  detachDialogScrollbar = createScrollbar(target, getTrackInsets, "dialog-scrollbar");
 }
 
 function init() {
-  headerEl = DOM.qs("header");
-  scrollContainerEl = DOM.qs(".app");
-
-  if (pageScrollbar) return;
-  pageScrollbar = createScrollbar();
-  updateHeaderHeightVar();
-
-  if (headerEl && "ResizeObserver" in window) {
-    headerResizeObserver = new ResizeObserver(updateScrollMetrics);
-    headerResizeObserver.observe(headerEl);
-  }
-
-  window.addEventListener("resize", updateScrollMetrics);
-  window.addEventListener("orientationchange", updateScrollMetrics);
-  pageScrollbar.attach(scrollContainerEl);
-}
-
-let dialogScrollbar = null;
-
-function teardownDialogScrollbar() {
-  dialogScrollbar?.detach();
-  dialogScrollbar = null;
-}
-
-function attachDialogScrollbar(container) {
-  teardownDialogScrollbar();
-  dialogScrollbar = createScrollbar({
-    extraClass: "dialog-scrollbar",
-    getTrackRect: () => {
-      const r = container.getBoundingClientRect();
-      return {
-        top: r.top + DIALOG_SCROLLBAR_INSET,
-        right: window.innerWidth - r.right + DIALOG_SCROLLBAR_INSET,
-        bottom: window.innerHeight - r.bottom + DIALOG_SCROLLBAR_INSET
-      };
-    }
+  scroller = DOM.qs(".app");
+  const header = DOM.qs(".app-header");
+  const tabBar = DOM.qs("#tab-bar");
+  scroller.addEventListener("scroll", () => header.classList.toggle("stuck", scroller.scrollTop > 6), {
+    passive: true
   });
-  container.addEventListener(
-    "animationend",
-    () => dialogScrollbar?.updatePosition(),
-    { once: true }
-  );
-  dialogScrollbar.attach(container);
+  createScrollbar(scroller, () => ({
+    top: header.offsetHeight + PAGE_INSET.y,
+    right: PAGE_INSET.x,
+    bottom: tabBar.offsetHeight + PAGE_INSET.y
+  }));
 }
 
 export default {
   init,
-  resetContentScroll,
+  getScrollTop,
+  setScrollTop,
+  scrollToTop,
   attachDialogScrollbar,
   teardownDialogScrollbar
 };

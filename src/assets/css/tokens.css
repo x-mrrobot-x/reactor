@@ -1,155 +1,176 @@
 :root {
-  --bg: #050812;
-  --bg-2: #080c1a;
+  --bg: #070d1b;
+  --bg-top: #07102a;
+  --bg-mid: #091634;
+  --bg-low: #060b19;
+  --glow-core: rgba(28, 150, 255, 0.3);
+  --glow-near: rgba(26, 92, 255, 0.36);
+  --glow-far: rgba(52, 66, 220, 0.2);
+  --glow-low: rgba(20, 108, 236, 0.3);
 
-  --surface: #0b1222;
-  --surface-2: #121c33;
-  --surface-3: #1a2745;
+  --trace: #7ab2ff;
+  --spark: #4ae0ff;
+  --spark-tip: #d6f8ff;
+  --spark-halo: rgba(74, 224, 255, 0.62);
 
-  --border: rgba(96, 165, 250, 0.12);
-  --border-soft: rgba(96, 165, 250, 0.06);
-  --border-accent: rgba(96, 165, 250, 0.1);
+  --header: #0a1538;
+  --tabs: linear-gradient(#0c1732, #080f21);
+  --dialog: linear-gradient(#15254f, #0f1a37 24rem);
+  --glass: rgba(12, 22, 48, 0.78);
+  --glass-press: #1b2b54;
+  --glass-line: rgba(122, 178, 255, 0.13);
 
-  --text: #f0f4fc;
-  --text-dim: #94a3b8;
-  --text-faint: #64748b;
-  --placeholder: #475569;
-  --accent: #3b82f6;
-  --accent-2: #60a5fa;
+  --surface-2: #182649;
+  --surface-3: #263862;
+  --line: #20305a;
+  --line-strong: #364a78;
+  --track: rgba(146, 182, 246, 0.2);
+  --node: #1d3056;
+
+  --text: #eef3fb;
+  --text-dim: #a7b4cb;
+  --text-core: #cfe0fb;
+  --text-faint: #8391ab;
+
+  --accent: #1467ff;
+  --accent-press: #0f55d6;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(59, 130, 246, 0.12);
-  --accent-glow: rgba(59, 130, 246, 0.3);
-  --ok: #10b981;
-  --danger: #ef4444;
-  --mono:
-    ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-  --sans: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --accent-text: #7ab2ff;
+  --accent-soft: #152c62;
+  --accent-ring: rgba(74, 146, 255, 0.28);
 
-  --grad-accent: linear-gradient(
-    135deg,
-    #1d4ed8 0%,
-    var(--accent) 50%,
-    var(--accent-2) 100%
-  );
+  --live: #2adcf5;
+  --live-ink: #04222b;
+  --live-soft: #0d3654;
+  --live-glow: rgba(42, 220, 245, 0.2);
 
-  --grad-surface: linear-gradient(
-    160deg,
-    rgba(96, 165, 250, 0.045) 0%,
-    rgba(96, 165, 250, 0) 55%
-  );
+  --warn: #f3bd5b;
+  --warn-soft: #352a16;
 
-  --shadow-card:
-    0 0.1rem 0.1rem 0 rgba(96, 165, 250, 0.1) inset,
-    0 0.8rem 1.6rem -0.6rem rgba(0, 4, 12, 0.4),
-    0 0.4rem 0.8rem -0.4rem rgba(0, 4, 12, 0.25);
+  --danger: #ff8080;
+  --danger-fill: #d5343f;
+  --danger-press: #b3252f;
+  --danger-soft: #3a1c27;
 
-  --shadow-glow: 0 0.8rem 2.4rem -0.8rem var(--accent-glow);
-  --shadow-edge:
-    inset 0 0.1rem 0 rgba(255, 255, 255, 0.16),
-    inset 0 -0.2rem 0 rgba(0, 0, 0, 0.28);
+  --control-bg: #0a122a;
+  --switch-off: #2e406a;
+  --knob-off: #a7b4cb;
+  --segment-track: rgba(28, 43, 82, 0.86);
+  --segment-active: #304680;
 
-  --grid-line: rgba(96, 165, 250, 0.035);
-  --ambient-light-1: rgba(59, 130, 246, 0.055);
-  --ambient-light-2: rgba(96, 165, 250, 0.05);
-  --ambient-light-3: rgba(59, 130, 246, 0.06);
+  --toast: #263862;
+  --toast-ink: #eef3fb;
 
-  --scrollbar-thumb: rgba(96, 165, 250, 0.35);
+  --scrim: rgba(4, 7, 14, 0.66);
+  --scrollbar-thumb: rgba(116, 174, 255, 0.45);
+  --shadow-float:
+    0 0 0 0.1rem var(--line-strong),
+    0 1.6rem 4.8rem rgba(1, 4, 10, 0.55);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a7b4cb' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 
-  --input-bg: rgba(0, 0, 0, 0.1);
-  --input-shadow: rgba(0, 0, 0, 0.3);
-  --input-shadow-focus: rgba(0, 0, 0, 0.4);
+  --sans: Roboto, system-ui, "Segoe UI", sans-serif;
+  --mono: "Roboto Mono", "Droid Sans Mono", ui-monospace, monospace;
 
-  --dropdown-bg: rgba(11, 18, 34, 0.95);
-  --dropdown-shadow-1: rgba(0, 0, 0, 0.7);
-  --dropdown-shadow-2: rgba(0, 0, 0, 0.4);
-  --dropdown-divider: rgba(255, 255, 255, 0.05);
-
-  --radius-dialog: 2rem;
-  --radius-card: 1.4rem;
-  --radius-field: 1rem;
-  --radius-lg: 2.3rem;
-  --radius-full: 99.9rem;
-  --shadow-btn-quiet:
-    0 0.1rem 0.2rem rgba(0, 0, 0, 0.35),
-    0 0.4rem 1rem -0.4rem rgba(0, 0, 0, 0.45);
-
-  --fs-xxs: 1rem;
-  --fs-xs: 1.1rem;
-  --fs-sm: 1.2rem;
-  --fs-md: 1.3rem;
+  --fs-xxs: 1.1rem;
+  --fs-xs: 1.2rem;
+  --fs-sm: 1.3rem;
+  --fs-md: 1.4rem;
+  --fs-lg: 1.6rem;
+  --fs-xl: 2rem;
+  --fs-2xl: 2.6rem;
 
   --space-xxs: 0.2rem;
   --space-xs: 0.4rem;
-  --space-sm: 0.6rem;
-  --space-md: 0.8rem;
-  --space-lg: 1rem;
-  --space-xl: 1.2rem;
-  --space-2xl: 1.5rem;
+  --space-sm: 0.8rem;
+  --space-md: 1.2rem;
+  --space-lg: 1.6rem;
+  --space-xl: 2.4rem;
+  --space-2xl: 3.2rem;
 
-  --icon-xxs: 1.1rem;
-  --icon-xs: 1.2rem;
-  --icon-sm: 1.3rem;
-  --icon-md: 1.4rem;
-  --icon-lg: 1.5rem;
+  --icon-xs: 1.4rem;
+  --icon-sm: 1.6rem;
+  --icon-md: 1.8rem;
+  --icon-lg: 2rem;
+  --icon-xl: 2.4rem;
+
+  --radius-xs: 0.6rem;
+  --radius-sm: 0.8rem;
+  --radius-md: 1.2rem;
+  --radius-lg: 1.6rem;
+  --radius-xl: 2.4rem;
+  --radius-full: 99.9rem;
+
+  --control: 4.4rem;
+  --nav-height: 6.4rem;
+
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 :root[data-theme="light"] {
-  --bg: #f8fafc;
-  --bg-2: #f1f5f9;
-  --surface: #ffffff;
-  --surface-2: #f4f7fa;
-  --surface-3: #e2e8f0;
-  --border: rgba(15, 23, 42, 0.1);
-  --border-soft: rgba(15, 23, 42, 0.05);
-  --border-accent: rgba(59, 130, 246, 0.1);
-  --text: #0f172a;
-  --text-dim: #475569;
-  --text-faint: #94a3b8;
-  --placeholder: #cbd5e1;
-  --accent: #2563eb;
-  --accent-2: #3b82f6;
-  --accent-ink: #ffffff;
-  --accent-soft: rgba(37, 99, 235, 0.1);
-  --accent-glow: rgba(37, 99, 235, 0.25);
-  --ok: #10b981;
-  --danger: #ef4444;
+  --bg: #eaf1fd;
+  --bg-top: #eaf2ff;
+  --bg-mid: #dde9fe;
+  --bg-low: #eaf1fc;
+  --glow-core: rgba(255, 255, 255, 0.9);
+  --glow-near: rgba(74, 156, 255, 0.4);
+  --glow-far: rgba(86, 158, 255, 0.24);
+  --glow-low: rgba(60, 156, 255, 0.36);
 
-  --grad-accent: linear-gradient(
-    135deg,
-    #1e40af 0%,
-    var(--accent) 50%,
-    var(--accent-2) 100%
-  );
-  --grad-surface: linear-gradient(
-    160deg,
-    rgba(255, 255, 255, 0.9) 0%,
-    rgba(255, 255, 255, 0) 60%
-  );
-  --shadow-card:
-    0 0.1rem 0.1rem 0 rgba(255, 255, 255, 1) inset,
-    0 0.8rem 1.6rem -0.6rem rgba(15, 23, 42, 0.08),
-    0 0.4rem 0.8rem -0.4rem rgba(15, 23, 42, 0.04);
-  --shadow-edge:
-    inset 0 0.1rem 0 rgba(255, 255, 255, 0.35),
-    inset 0 -0.3rem 0 rgba(0, 0, 0, 0.18);
+  --trace: rgba(20, 92, 214, 0.9);
+  --spark: #008ebe;
+  --spark-tip: #0078aa;
+  --spark-halo: rgba(0, 142, 190, 0.26);
 
-  --grid-line: rgba(15, 23, 42, 0.04);
-  --ambient-light-1: rgba(37, 99, 235, 0.028);
-  --ambient-light-2: rgba(59, 130, 246, 0.03);
-  --ambient-light-3: rgba(37, 99, 235, 0.04);
+  --header: #e4eeff;
+  --tabs: linear-gradient(#ffffff, #f4f8ff);
+  --dialog: linear-gradient(#eef4ff, #ffffff 24rem);
+  --glass: rgba(255, 255, 255, 0.84);
+  --glass-press: #edf3fd;
+  --glass-line: rgba(20, 103, 255, 0.11);
 
-  --scrollbar-thumb: rgba(37, 99, 235, 0.3);
+  --surface-2: #f0f4fa;
+  --surface-3: #dfe6f1;
+  --line: #e1e7f1;
+  --line-strong: #c2ccdc;
+  --track: rgba(28, 74, 150, 0.17);
+  --node: #d3e0f6;
 
-  --input-bg: rgba(37, 99, 235, 0.055);
-  --input-shadow: rgba(15, 23, 42, 0.1);
-  --input-shadow-focus: rgba(15, 23, 42, 0.14);
+  --text: #0f1a2e;
+  --text-dim: #48576f;
+  --text-core: #33486b;
+  --text-faint: #5f6e87;
 
-  --dropdown-bg: rgba(255, 255, 255, 0.97);
-  --dropdown-shadow-1: rgba(15, 23, 42, 0.16);
-  --dropdown-shadow-2: rgba(15, 23, 42, 0.08);
-  --dropdown-divider: rgba(15, 23, 42, 0.08);
+  --accent: #1467ff;
+  --accent-press: #0f55d6;
+  --accent-text: #0c57de;
+  --accent-soft: #e2ecff;
+  --accent-ring: rgba(20, 103, 255, 0.2);
 
-  --shadow-btn-quiet:
-    0 0.1rem 0.2rem rgba(15, 23, 42, 0.08),
-    0 0.4rem 1rem -0.4rem rgba(15, 23, 42, 0.12);
+  --live: #0691b0;
+  --live-ink: #ffffff;
+  --live-soft: #d7f1f7;
+  --live-glow: rgba(6, 145, 176, 0.14);
+
+  --warn: #8a5a00;
+  --warn-soft: #fdf0d3;
+
+  --danger: #c6262f;
+  --danger-fill: #d5343f;
+  --danger-press: #b3252f;
+  --danger-soft: #fde6e7;
+
+  --control-bg: #ffffff;
+  --switch-off: #b9c5d8;
+  --knob-off: #ffffff;
+  --segment-track: rgba(205, 219, 243, 0.8);
+  --segment-active: #ffffff;
+
+  --toast: #16233a;
+
+  --scrim: rgba(20, 31, 51, 0.42);
+  --scrollbar-thumb: rgba(20, 103, 255, 0.35);
+  --shadow-float:
+    0 0 0 0.1rem var(--line),
+    0 1.6rem 4.8rem rgba(15, 26, 46, 0.18);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2348576f' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }

@@ -1,0 +1,12 @@
+import org.json.JSONObject;
+
+Object reactor = activeReactor();
+if (reactor == null) {
+    source(workDir + "/core/clipboard_profile.bsh");
+    syncClipboardProfile(false);
+    return monitorStatus();
+}
+
+String text = tasker.getVariable("cliptext");
+if (text != null && text.length() > 0) reactor.onClipboard(text);
+return monitorStatus();

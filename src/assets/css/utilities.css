@@ -1,24 +1,27 @@
-@media (prefers-reduced-motion: reduce) {
-  .flow-pipeline.live .flow-step:not(:last-child)::after {
-    animation: none;
-  }
+.expanded {
+  visibility: hidden;
+}
+
+.ghost {
+  position: fixed !important;
+  margin: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rule-row.rule-row-highlight {
-    animation: none;
-    background-color: var(--accent-soft);
-    box-shadow:
-      0 0 0 0.2rem var(--accent),
-      var(--shadow-card);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .led.on,
-  .dialog,
-  .dialog-overlay,
-  #toast .msg {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
   }
 }

@@ -4,15 +4,12 @@ import Registry from "../../core/registry.js";
 import GeminiKeys from "../../core/gemini-keys.js";
 
 function readGemini() {
-  return GeminiKeys.normalizeSettings(
-    AppState.getSettings().gemini,
-    Registry.DEFAULT_GEMINI_MODEL
-  );
+  return AppState.getSettings().gemini;
 }
 
 function isGeminiConfigured() {
   const gemini = readGemini();
-  return !!gemini.model && GeminiKeys.hasUsableKey(gemini, Date.now());
+  return !!gemini.model && GeminiKeys.hasUsableKey(gemini);
 }
 
 function geminiModelLabel(model) {
@@ -33,7 +30,7 @@ function summarizeGemini() {
   return {
     model: gemini.model,
     thinkingEnabled: gemini.thinkingEnabled,
-    ...GeminiKeys.summarize(gemini, Date.now())
+    ...GeminiKeys.summarize(gemini)
   };
 }
 
@@ -70,7 +67,7 @@ function describeDraftKey(entry) {
     return null;
   }
 
-  const state = GeminiKeys.describe(gemini, saved.id, Date.now());
+  const state = GeminiKeys.describe(gemini, saved.id);
   if (state.status === GeminiKeys.STATUS.INVALID) {
     return { type: "invalid", reason: state.reason };
   }
@@ -87,29 +84,11 @@ function validateGeminiDraft(draft) {
   return { ok: true };
 }
 
-function buildThemeMutation(theme) {
+function buildPreferenceMutation(key, value) {
   return {
     message: I18n.t("settings.toast.saved"),
     mutateFn: () => {
-      AppState.getConfig().settings.theme = theme;
-    }
-  };
-}
-
-function buildLanguageMutation(language) {
-  return {
-    message: I18n.t("settings.toast.saved"),
-    mutateFn: () => {
-      AppState.getConfig().settings.language = language;
-    }
-  };
-}
-
-function buildFileLoggingMutation(enabled) {
-  return {
-    message: I18n.t("settings.toast.saved"),
-    mutateFn: () => {
-      AppState.getConfig().settings.fileLoggingEnabled = enabled;
+      AppState.getSettings()[key] = value;
     }
   };
 }
@@ -123,12 +102,8 @@ function buildGeminiMutation(draft) {
   return {
     message: I18n.t("settings.toast.saved"),
     mutateFn: () => {
-      const settings = AppState.getConfig().settings;
-      const current = GeminiKeys.normalizeSettings(
-        settings.gemini,
-        Registry.DEFAULT_GEMINI_MODEL
-      );
-      settings.gemini = GeminiKeys.applyDraft(current, snapshot);
+      const settings = AppState.getSettings();
+      settings.gemini = GeminiKeys.applyDraft(settings.gemini, snapshot);
     }
   };
 }
@@ -144,7 +119,6 @@ function isValidImportedConfig(parsed) {
 }
 
 export default {
-  readGemini,
   isGeminiConfigured,
   geminiModelLabel,
   geminiModelOptions,
@@ -152,9 +126,7 @@ export default {
   createGeminiDraft,
   describeDraftKey,
   validateGeminiDraft,
-  buildThemeMutation,
-  buildLanguageMutation,
-  buildFileLoggingMutation,
+  buildPreferenceMutation,
   buildGeminiMutation,
   isValidImportedConfig
 };

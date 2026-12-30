@@ -1,0 +1,13 @@
+import org.json.JSONObject;
+
+source(workDir + "/core/config_store.bsh");
+source(workDir + "/core/gemini_keys.bsh");
+
+JSONObject status = monitorStatus();
+synchronized (CONFIG_LOCK) {
+    JSONObject config = currentConfig();
+    JSONObject stats = config != null ? config.optJSONObject("stats") : null;
+    status.put("stats", stats != null ? stats : new JSONObject());
+    status.put("gemini", keyRuntime(config));
+    return status.toString();
+}

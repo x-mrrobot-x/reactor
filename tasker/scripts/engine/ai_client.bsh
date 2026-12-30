@@ -1,78 +1,30 @@
-import org.json.JSONObject;
-import org.json.JSONArray;
 import java.util.HashMap;
-import java.net.URLEncoder;
-import okhttp3.Request;
-import okhttp3.Response;
-import okhttp3.MediaType;
-import okhttp3.RequestBody;
+import java.util.concurrent.TimeUnit;
+import okhttp3.ConnectionPool;
+import okhttp3.OkHttpClient;
+import org.json.JSONObject;
 
-HashMap callGoogleTranslate(String text, String targetLang) {
-    HashMap result = new HashMap();
-    String url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&dt=t&q="
-        + URLEncoder.encode(text, "UTF-8") + "&tl=" + targetLang;
-    Request req = new Request.Builder().url(url).build();
-    Response resp = httpClient.newCall(req).execute();
-    try {
-        if (!resp.isSuccessful()) {
-            tasker.log("Reactor Tradução: resposta HTTP " + resp.code());
-            result.put("failureReason", reactorText(reactorLanguage(), "translate.serverError", NO_ARGS));
-            return result;
-        }
-        JSONArray root = new JSONArray(resp.body().string());
-        JSONArray sentences = root.getJSONArray(0);
-        StringBuilder sb = new StringBuilder();
-        for (int si = 0; si < sentences.length(); si++) sb.append(sentences.getJSONArray(si).getString(0));
-        result.put("resultText", sb.toString());
-        return result;
-    } finally {
-        resp.close();
-    }
+OkHttpClient httpClient = new OkHttpClient.Builder()
+    .connectTimeout(8, TimeUnit.SECONDS)
+    .readTimeout(15, TimeUnit.SECONDS)
+    .writeTimeout(8, TimeUnit.SECONDS)
+    .connectionPool(new ConnectionPool(1, 30, TimeUnit.SECONDS))
+    .build();
+
+source(workDir + "/engine/translate_client.bsh");
+source(workDir + "/engine/gemini_errors.bsh");
+source(workDir + "/engine/gemini_requests.bsh");
+source(workDir + "/engine/gemini_client.bsh");
+
+Object process(String type, JSONObject options, HashMap vars) {
+    String text = textOf(vars, options.optString("inputVariable", "")).trim();
+    if (text.length() == 0) return Outcome("", null);
+    if (type.equals("translate")) return translate(text, options.optString("language", "en"));
+    return askGemini(text, options.optString("systemInstructions", ""));
 }
 
-HashMap sendGeminiRequest(String apiKey, String model, String bodyJson) {
-    HashMap outcome = new HashMap();
-    try {
-        MediaType mediaType = MediaType.parse("application/json; charset=utf-8");
-        RequestBody reqBody = RequestBody.create(mediaType, bodyJson);
-        Request req = new Request.Builder()
-            .url("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent")
-            .header("x-goog-api-key", apiKey)
-            .post(reqBody)
-            .build();
-        Response resp = httpClient.newCall(req).execute();
-        try {
-            outcome.put("status", Integer.valueOf(resp.code()));
-            outcome.put("body", resp.body().string());
-            outcome.put("retryAfter", resp.header("Retry-After"));
-        } finally {
-            resp.close();
-        }
-    } catch (java.net.SocketTimeoutException timeoutError) {
-        outcome.put("failure", "timeout");
-    } catch (java.io.IOException networkError) {
-        outcome.put("failure", "network");
-    }
-    return outcome;
-}
-
-HashMap callGemini(String text, String systemInstructions, JSONObject cfgRoot) {
-    HashMap result = new HashMap();
-
-    String model;
-    boolean thinkingEnabled;
-    synchronized (configLock()) {
-        JSONObject gemini = geminiSettingsOf(liveConfig(cfgRoot));
-        model = gemini.optString("model", "");
-        thinkingEnabled = gemini.optBoolean("thinkingEnabled", true);
-    }
-
-    if (model.length() == 0) {
-        tasker.log("Reactor IA: modelo não configurado em Configurações > IA - Gemini.");
-        result.put("failureReason", reactorText(reactorLanguage(), "ai.notConfigured", NO_ARGS));
-        return result;
-    }
-
-    HashMap bodies = buildGeminiRequestBodies(text, systemInstructions, model, thinkingEnabled);
-    return generateGeminiWithRotation(model, (String) bodies.get("request"), (String) bodies.get("fallback"), cfgRoot);
+void cancelRequests() {
+    httpClient.dispatcher().cancelAll();
+    httpClient.connectionPool().evictAll();
+    httpClient.dispatcher().executorService().shutdown();
 }

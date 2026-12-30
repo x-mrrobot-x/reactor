@@ -1,27 +1,33 @@
 import DOM from "../../lib/dom.js";
-import Icons from "../../core/icons.js";
 import Dialog from "../../core/dialog.js";
-import AppState from "../../core/app-state.js";
-import Registry from "../../core/registry.js";
 import I18n from "../../core/i18n.js";
+import Icons from "../../core/icons.js";
+import Motion from "../../core/motion.js";
+import Registry from "../../core/registry.js";
 import RulesModel from "./rules.model.js";
 
+const REFLOW_TARGETS = ".rule-group-header, .rule-row, .empty-state";
+const HIGHLIGHT_MS = 1800;
+
+const rowNodes = new Map();
+const groupNodes = new Map();
+
 let elements = null;
+let emptyState = null;
 
 function queryElements() {
   elements = {
     addRuleBtn: DOM.qs("#add-rule-btn"),
-    rulesCountLabel: DOM.qs("#rules-count-label"),
+    countLabel: DOM.qs("#rules-count-label"),
     ruleList: DOM.qs("#rule-list"),
-    ruleSearchInput: DOM.qs("#rule-search-input"),
-    ruleViewSwitch: DOM.qs("#rule-view-switch"),
-    ruleSearchFilter: DOM.qs("#rule-search-filter"),
-    ruleFilterToggle: DOM.qs("#rule-filter-toggle"),
-    ruleFilterDot: DOM.qs("#rule-filter-dot"),
-    ruleFilterPanel: DOM.qs("#rule-filter-panel"),
-    ruleFilterProvider: DOM.qs("#rule-filter-provider"),
-    ruleFilterStatus: DOM.qs("#rule-filter-status"),
-    ruleFilterClear: DOM.qs("#rule-filter-clear")
+    searchInput: DOM.qs("#rule-search-input"),
+    searchFilter: DOM.qs("#rule-search-filter"),
+    viewSwitch: DOM.qs("#rule-view-switch"),
+    filterToggle: DOM.qs("#rule-filter-toggle"),
+    filterPanel: DOM.qs("#rule-filter-panel"),
+    filterProvider: DOM.qs("#rule-filter-provider"),
+    filterStatus: DOM.qs("#rule-filter-status"),
+    filterClear: DOM.qs("#rule-filter-clear")
   };
 }
 
@@ -29,618 +35,282 @@ function getElements() {
   return elements;
 }
 
-function countLabel(count, key) {
-  return I18n.t(key, { count, n: count });
-}
-
 const templates = {
-  providerBadge(providerId) {
-    const meta = Registry.PROVIDER_REGISTRY[providerId];
-    const badge = DOM.el("span", "provider-badge");
-    badge.innerHTML = Icons.getSvg(meta.icon);
-    badge.appendChild(
-      DOM.el("span", "provider-badge-label", I18n.t(`providers.${providerId}.name`))
-    );
-    return badge;
-  },
-
-  ruleRow(rule, viewMode) {
-    const compact = viewMode === "compact";
-    const row = DOM.el(
-      "li",
-      `card rule-row${rule.enabled ? "" : " off"}${compact ? " compact" : ""}`
-    );
+  ruleRow(rule) {
+    const row = DOM.el("li", "rule-row enter");
     row.dataset.ruleId = rule.id;
-    row.dataset.providerId = rule.providerId;
-
-    const head = DOM.el("div", "rule-head");
-    head.dataset.action = "details";
-
-    const statusBar = DOM.el("span", "rule-status-bar");
-    statusBar.dataset.action = "toggle";
-    statusBar.title = rule.enabled
-      ? I18n.t("rules.detail.deactivate")
-      : I18n.t("rules.detail.activate");
-    head.appendChild(statusBar);
-
     const info = DOM.el("div", "rule-info");
-    const top = DOM.el("div", "rule-top");
-    top.appendChild(DOM.el("span", "rule-name", rule.name));
-    top.appendChild(templates.providerBadge(rule.providerId));
-    info.appendChild(top);
-
-    const flow = DOM.el("div", "rule-flow");
-    flow.appendChild(DOM.el("span", "flow-part", I18n.t(`events.${rule.event.type}`)));
-    flow.appendChild(DOM.el("span", "flow-sep", "›"));
-    flow.appendChild(
-      DOM.el(
-        "span",
-        "flow-part",
-        countLabel((rule.conditions || []).length, "rules.flow.condition")
-      )
-    );
-    flow.appendChild(DOM.el("span", "flow-sep", "›"));
-    flow.appendChild(
-      DOM.el("span", "flow-part", countLabel(rule.actions.length, "rules.flow.action"))
-    );
-    info.appendChild(flow);
-    head.appendChild(info);
-
-    const chevron = DOM.el("span", "rule-chevron");
-    chevron.innerHTML = Icons.getSvg("chevron");
-    head.appendChild(chevron);
-    row.appendChild(head);
-
+    info.append(DOM.el("strong", "rule-name"), templates.flow(rule));
+    row.append(DOM.el("span", "tile"), info, DOM.switchInput(rule.enabled));
     return row;
   },
 
-  ruleDetails(rule) {
-    const details = DOM.el("div", "rule-details");
-    const providerMeta = Registry.PROVIDER_REGISTRY[rule.providerId];
+  group(key) {
+    const group = DOM.el("li", "rule-group");
+    const header = DOM.el("header", "rule-group-header enter");
+    header.append(DOM.el("span", "rule-group-icon"), DOM.el("h3"), DOM.el("span", "rule-group-count"));
+    group.append(header, DOM.el("ul", "rule-group-list"));
+    if (key) Icons.set(DOM.qs(".rule-group-icon", header), Registry.PROVIDER_REGISTRY[key].icon);
+    return group;
+  },
 
-    const metaGrid = DOM.el("dl", "rule-meta-grid");
-    function metaItem(iconName, label, value) {
-      const item = DOM.el("div", "rule-meta-item");
-      const top = DOM.el("dt", "rule-meta-top");
-      const icon = DOM.el("span", "rule-meta-icon");
-      icon.innerHTML = Icons.getSvg(iconName);
-      top.appendChild(icon);
-      top.appendChild(DOM.el("span", "rule-meta-label", label));
-      item.appendChild(top);
-      item.appendChild(DOM.el("dd", "rule-meta-value", value));
-      metaGrid.appendChild(item);
-    }
-    metaItem(
-      providerMeta ? providerMeta.icon : "app",
-      I18n.t("ruleDialog.fields.provider"),
-      I18n.t(`providers.${rule.providerId}.name`)
+  emptyState() {
+    const node = DOM.el("li", "card empty-state");
+    const tile = DOM.el("span", "tile");
+    tile.appendChild(Icons.create("bolt"));
+    node.append(tile, DOM.el("p"));
+    return node;
+  },
+
+  flow(rule) {
+    const flow = DOM.el("div", "rule-flow");
+    flow.append(...RulesModel.flowParts(rule).map(text => DOM.el("span", null, text)));
+    return flow;
+  },
+
+  railStep(icon, title, ...content) {
+    const step = DOM.el("li", "rail-step");
+    const mark = DOM.el("span", "rail-mark");
+    mark.appendChild(Icons.create(icon));
+    const body = DOM.el("div", "rail-body");
+    body.append(DOM.el("h4", null, title), ...content);
+    step.append(mark, body);
+    return step;
+  },
+
+  condition(condition) {
+    const { field, symbol, value } = RulesModel.conditionParts(condition);
+    const line = DOM.el("li", "rule-condition");
+    line.append(
+      DOM.el("code", "token", field),
+      DOM.el("code", "token operator", symbol),
+      DOM.el("code", "token value", value)
     );
-    metaItem("zap", I18n.t("ruleDialog.fields.event"), I18n.t(`events.${rule.event.type}`));
-    details.appendChild(metaGrid);
+    return line;
+  },
 
-    function blockTitle(iconName, text) {
-      const title = DOM.el("h4", "rule-block-title");
-      const icon = DOM.el("span", "rule-block-title-icon");
-      icon.innerHTML = Icons.getSvg(iconName);
-      title.appendChild(icon);
-      title.appendChild(DOM.el("span", null, text));
-      return title;
-    }
+  action(action) {
+    const line = DOM.el("li", "rule-action");
+    line.appendChild(Icons.create(Registry.ACTION_REGISTRY[action.type]?.icon || "bolt"));
+    const text = DOM.el("div");
+    text.appendChild(DOM.el("strong", null, I18n.t(`actions.${action.type}`)));
+    const detail = RulesModel.actionDetail(action);
+    if (detail) text.appendChild(DOM.el("p", null, detail));
+    line.appendChild(text);
+    return line;
+  },
 
-    const condBlock = DOM.el("section", "rule-block");
-    condBlock.appendChild(
-      blockTitle(
+  list(items, template, emptyText) {
+    if (!items.length) return DOM.el("p", "hint", emptyText);
+    const list = DOM.el("ul", "rail-list");
+    list.append(...items.map(template));
+    return list;
+  },
+
+  details(rule) {
+    const provider = Registry.PROVIDER_REGISTRY[rule.providerId];
+    const rail = DOM.el("ol", "rail");
+    rail.append(
+      templates.railStep(
+        provider.icon,
+        I18n.t(`providers.${rule.providerId}.name`),
+        DOM.el("p", "rail-event", I18n.t(`events.${rule.event.type}`))
+      ),
+      templates.railStep(
         "filter",
-        I18n.t("rules.detail.conditionsTitle", { count: rule.conditions.length })
+        I18n.t("ruleDialog.sections.conditions"),
+        templates.list(rule.conditions, templates.condition, I18n.t("rules.detail.noConditions"))
+      ),
+      templates.railStep(
+        "bolt",
+        I18n.t("ruleDialog.sections.actions"),
+        templates.list(rule.actions, templates.action, I18n.t("rules.detail.noActions"))
       )
     );
-    if (!rule.conditions.length) {
-      condBlock.appendChild(
-        DOM.el("p", "rule-block-empty", I18n.t("rules.detail.noConditions"))
-      );
-    } else {
-      const condLines = DOM.el("ul", "rule-block-list");
-      rule.conditions.forEach(cond => {
-        condLines.appendChild(
-          DOM.el("li", "rule-line", RulesModel.conditionSummary(cond))
-        );
-      });
-      condBlock.appendChild(condLines);
-    }
-    details.appendChild(condBlock);
-
-    const actBlock = DOM.el("section", "rule-block");
-    actBlock.appendChild(
-      blockTitle("play", I18n.t("rules.detail.actionsTitle", { count: rule.actions.length }))
-    );
-    if (!rule.actions.length) {
-      actBlock.appendChild(DOM.el("p", "rule-block-empty", I18n.t("rules.detail.noActions")));
-    } else {
-      const actLines = DOM.el("ul", "rule-block-list");
-      rule.actions.forEach((action, index) => {
-        const info = RulesModel.actionSummary(action);
-        const line = DOM.el("li", "rule-line");
-        line.appendChild(DOM.el("span", "rule-line-idx", `${index + 1}`));
-        line.appendChild(DOM.el("span", "rule-line-main", info.label));
-        if (info.detail)
-          line.appendChild(DOM.el("span", "rule-line-sub", info.detail));
-        actLines.appendChild(line);
-      });
-      actBlock.appendChild(actLines);
-    }
-    details.appendChild(actBlock);
-
-    const actionsWrap = DOM.el("div", "rule-actions");
-
-    const toggleBtn = DOM.el("button", "rule-toggle-btn");
-    toggleBtn.type = "button";
-    toggleBtn.dataset.action = "toggle";
-    toggleBtn.innerHTML = `${Icons.getSvg("power")}<span>${
-      rule.enabled ? I18n.t("rules.detail.deactivate") : I18n.t("rules.detail.activate")
-    }</span>`;
-    actionsWrap.appendChild(toggleBtn);
-
-    const secondary = DOM.el("div", "rule-actions-secondary");
-
-    const editBtn = DOM.el("button", "rule-action-btn");
-    editBtn.type = "button";
-    editBtn.dataset.action = "edit";
-    editBtn.innerHTML = `${Icons.getSvg("edit")}<span>${I18n.t("rules.detail.edit")}</span>`;
-
-    const dupBtn = DOM.el("button", "rule-action-btn");
-    dupBtn.type = "button";
-    dupBtn.dataset.action = "duplicate";
-    dupBtn.innerHTML = `${Icons.getSvg("copy")}<span>${I18n.t("rules.detail.duplicate")}</span>`;
-
-    const delBtn = DOM.el("button", "rule-action-btn danger");
-    delBtn.type = "button";
-    delBtn.dataset.action = "delete";
-    delBtn.innerHTML = `${Icons.getSvg("trash")}<span>${I18n.t("rules.detail.delete")}</span>`;
-
-    secondary.appendChild(editBtn);
-    secondary.appendChild(dupBtn);
-    secondary.appendChild(delBtn);
-    actionsWrap.appendChild(secondary);
-    details.appendChild(actionsWrap);
-
-    return details;
+    return rail;
   }
 };
 
-function renderGroupedList(rules, emptyMessage, viewMode) {
-  elements.ruleList.innerHTML = "";
-  if (!rules.length) {
-    elements.ruleList.appendChild(DOM.el("li", "empty-hint", emptyMessage));
-    return;
+function fillRow(row, rule) {
+  row.classList.toggle("off", !rule.enabled);
+  const tile = DOM.qs(".tile", row);
+  const icon = RulesModel.mainIcon(rule);
+  if (tile.dataset.icon !== icon) {
+    tile.dataset.icon = icon;
+    Icons.set(tile, icon);
   }
-  Object.keys(Registry.PROVIDER_REGISTRY).forEach(providerId => {
-    const groupRules = rules.filter(rule => rule.providerId === providerId);
-    if (!groupRules.length) return;
-    const meta = Registry.PROVIDER_REGISTRY[providerId];
-
-    const group = DOM.el("li", "rule-group");
-    group.dataset.providerId = providerId;
-    const header = DOM.el("header", "rule-group-header");
-    const iconWrap = DOM.el("span", "rule-group-icon");
-    iconWrap.innerHTML = Icons.getSvg(meta.icon);
-    header.appendChild(iconWrap);
-    header.appendChild(
-      DOM.el("span", "rule-group-name", I18n.t(`providers.${providerId}.name`))
-    );
-    header.appendChild(
-      DOM.el("span", "rule-group-count", countLabel(groupRules.length, "rules.count"))
-    );
-    group.appendChild(header);
-
-    const list = DOM.el("ul", "rule-group-list");
-    groupRules.forEach(rule => list.appendChild(templates.ruleRow(rule, viewMode)));
-    group.appendChild(list);
-
-    elements.ruleList.appendChild(group);
-  });
+  tile.classList.toggle("accent", rule.enabled);
+  DOM.setText(DOM.qs(".rule-name", row), rule.name);
+  const flow = DOM.qs(".rule-flow", row);
+  RulesModel.flowParts(rule).forEach((text, index) => DOM.setText(flow.children[index], text));
+  DOM.qs(".switch", row).checked = rule.enabled;
 }
 
-function renderFlatList(rules, emptyMessage, viewMode) {
-  elements.ruleList.innerHTML = "";
-  if (!rules.length) {
-    elements.ruleList.appendChild(DOM.el("li", "empty-hint", emptyMessage));
-    return;
-  }
-  rules.forEach(rule => elements.ruleList.appendChild(templates.ruleRow(rule, viewMode)));
-}
-
-function renderList(rules, emptyMessage, viewMode) {
-  if (viewMode === "grouped") renderGroupedList(rules, emptyMessage, viewMode);
-  else renderFlatList(rules, emptyMessage, viewMode);
-}
-
-function populateFilterSelects() {
-  DOM.populateSelectOptions(elements.ruleFilterProvider, [
-    ["", I18n.t("rules.filters.all")],
-    ...Object.keys(Registry.PROVIDER_REGISTRY).map(id => [
-      id,
-      I18n.t(`providers.${id}.name`)
-    ])
-  ]);
-  DOM.populateSelectOptions(elements.ruleFilterStatus, [
-    ["", I18n.t("rules.filters.all")],
-    ["active", I18n.t("rules.filters.active")],
-    ["inactive", I18n.t("rules.filters.inactive")]
-  ]);
-}
-
-function countLabelUpdate(totalCount, activeCount) {
-  elements.rulesCountLabel.textContent = `${countLabel(totalCount, "rules.count")} · ${countLabel(
-    activeCount,
-    "rules.activeCount"
-  )}`;
-}
-
-function filterIndicator(hasActive) {
-  elements.ruleFilterToggle.classList.toggle("active", hasActive);
-  if (elements.ruleFilterDot) elements.ruleFilterDot.hidden = !hasActive;
-}
-
-function viewModeButtons(viewMode) {
-  DOM.qsa(".view-switch-btn", elements.ruleViewSwitch).forEach(btn => {
-    btn.classList.toggle("active", btn.dataset.view === viewMode);
-  });
-}
-
-let filterPanelOpen = false;
-
-function openFilterPanel() {
-  filterPanelOpen = true;
-  elements.ruleSearchFilter.classList.add("filter-open");
-  elements.ruleFilterToggle.setAttribute("aria-expanded", "true");
-  elements.ruleFilterPanel.style.maxHeight = `${elements.ruleFilterPanel.scrollHeight / 10}rem`;
-}
-
-function closeFilterPanel() {
-  if (!filterPanelOpen) return;
-  filterPanelOpen = false;
-  elements.ruleSearchFilter.classList.remove("filter-open");
-  elements.ruleFilterToggle.setAttribute("aria-expanded", "false");
-  elements.ruleFilterPanel.style.maxHeight = "0rem";
-}
-
-function isFilterPanelOpen() {
-  return filterPanelOpen;
-}
-
-function clearEmptyState() {
-  const hint = elements.ruleList.querySelector(".empty-hint");
-  if (hint) hint.remove();
-}
-
-function showEmptyStateIfNeeded(message) {
-  if (elements.ruleList.querySelector(".rule-row")) return;
-  elements.ruleList.innerHTML = "";
-  elements.ruleList.appendChild(DOM.el("li", "empty-hint", message));
-}
-
-function setGroupCount(group, count) {
-  const countEl = DOM.qs(".rule-group-count", group);
-  if (countEl) countEl.textContent = countLabel(count, "rules.count");
-}
-
-function findGroupEl(providerId) {
-  return elements.ruleList.querySelector(
-    `.rule-group[data-provider-id="${providerId}"]`
-  );
-}
-
-function createGroupEl(providerId) {
-  const meta = Registry.PROVIDER_REGISTRY[providerId];
-  const group = DOM.el("li", "rule-group");
-  group.dataset.providerId = providerId;
-
-  const header = DOM.el("header", "rule-group-header");
-  const iconWrap = DOM.el("span", "rule-group-icon");
-  iconWrap.innerHTML = Icons.getSvg(meta.icon);
-  header.appendChild(iconWrap);
-  header.appendChild(
-    DOM.el("span", "rule-group-name", I18n.t(`providers.${providerId}.name`))
-  );
-  header.appendChild(DOM.el("span", "rule-group-count", ""));
-  group.appendChild(header);
-  group.appendChild(DOM.el("ul", "rule-group-list"));
-
-  const order = Object.keys(Registry.PROVIDER_REGISTRY);
-  const targetIdx = order.indexOf(providerId);
-  const refGroup = Array.from(elements.ruleList.children).find(
-    child =>
-      child.classList.contains("rule-group") &&
-      order.indexOf(child.dataset.providerId) > targetIdx
-  );
-  if (refGroup) elements.ruleList.insertBefore(group, refGroup);
-  else elements.ruleList.appendChild(group);
-  return group;
-}
-
-function insertRowAtTop(rule, viewMode) {
-  const row = templates.ruleRow(rule, viewMode);
-  clearEmptyState();
-
-  if (viewMode === "grouped") {
-    let group = findGroupEl(rule.providerId);
-    if (!group) group = createGroupEl(rule.providerId);
-    const list = DOM.qs(".rule-group-list", group);
-    list.insertBefore(row, list.firstChild);
-    setGroupCount(group, list.children.length);
-  } else {
-    const order = Object.keys(Registry.PROVIDER_REGISTRY);
-    const targetIdx = order.indexOf(rule.providerId);
-    const refRow = Array.from(elements.ruleList.children).find(
-      child =>
-        child.classList.contains("rule-row") &&
-        order.indexOf(child.dataset.providerId) >= targetIdx
-    );
-    if (refRow) elements.ruleList.insertBefore(row, refRow);
-    else elements.ruleList.appendChild(row);
-  }
+function rowFor(rule) {
+  if (!rowNodes.has(rule.id)) rowNodes.set(rule.id, templates.ruleRow(rule));
+  const row = rowNodes.get(rule.id);
+  fillRow(row, rule);
   return row;
 }
 
-function removeRowById(ruleId, emptyMessage) {
-  const row = elements.ruleList.querySelector(`.rule-row[data-rule-id="${ruleId}"]`);
-  if (!row) return;
-  const list = row.closest(".rule-group-list");
-  row.remove();
-  if (list) {
-    const group = list.closest(".rule-group");
-    if (!list.children.length) {
-      group.remove();
-    } else {
-      setGroupCount(group, list.children.length);
-    }
+function groupFor(key, rules) {
+  if (!groupNodes.has(key)) groupNodes.set(key, templates.group(key));
+  const group = groupNodes.get(key);
+  const header = DOM.qs(".rule-group-header", group);
+  header.hidden = !key;
+  if (key) {
+    DOM.setText(DOM.qs("h3", header), I18n.t(`providers.${key}.name`));
+    DOM.setText(
+      DOM.qs(".rule-group-count", header),
+      I18n.t("rules.count", { count: rules.length, n: rules.length })
+    );
   }
-  showEmptyStateIfNeeded(emptyMessage);
+  DOM.sync(DOM.qs(".rule-group-list", group), rules.map(rowFor));
+  return group;
 }
 
-function patchAdded(rule, matches, viewMode) {
-  if (!matches) return;
-  insertRowAtTop(rule, viewMode);
+function forgetRemovedRules(allRuleIds) {
+  rowNodes.forEach((row, id) => {
+    if (!allRuleIds.has(id)) rowNodes.delete(id);
+  });
 }
 
-function patchRemoved(ruleId, emptyMessage) {
-  removeRowById(ruleId, emptyMessage);
+function buildChildren(rules, message, viewMode) {
+  if (!rules.length) {
+    DOM.setText(DOM.qs("p", emptyState), message);
+    return [emptyState];
+  }
+  if (viewMode !== "grouped") return [groupFor("", rules)];
+  return Registry.PROVIDER_IDS.map(id => [id, rules.filter(rule => rule.providerId === id)])
+    .filter(([, group]) => group.length)
+    .map(([id, group]) => groupFor(id, group));
 }
 
-function patchUpdated(ruleId, rule, moved, stillMatches, viewMode, emptyMessage) {
-  const existingRow = elements.ruleList.querySelector(
-    `.rule-row[data-rule-id="${ruleId}"]`
+function renderList(rules, { message, viewMode, allRules }) {
+  Motion.reflow(elements.ruleList, REFLOW_TARGETS, () => {
+    forgetRemovedRules(new Set(allRules.map(rule => rule.id)));
+    elements.ruleList.dataset.view = viewMode;
+    DOM.sync(elements.ruleList, buildChildren(rules, message, viewMode));
+  });
+  const active = allRules.filter(rule => rule.enabled).length;
+  DOM.setText(
+    elements.countLabel,
+    [
+      I18n.t("rules.count", { count: allRules.length, n: allRules.length }),
+      I18n.t("rules.activeCount", { count: active, n: active })
+    ].join(", ")
   );
+}
 
-  if (moved) {
-    if (existingRow) removeRowById(ruleId, emptyMessage);
-    if (stillMatches) insertRowAtTop(rule, viewMode);
-    return;
-  }
+function populateFilterSelects({ provider, status }) {
+  const all = ["", I18n.t("rules.filters.all")];
+  DOM.populateSelectOptions(elements.filterProvider, [
+    all,
+    ...Registry.PROVIDER_IDS.map(id => [id, I18n.t(`providers.${id}.name`)])
+  ]);
+  DOM.populateSelectOptions(elements.filterStatus, [
+    all,
+    ["active", I18n.t("rules.filters.active")],
+    ["inactive", I18n.t("rules.filters.inactive")]
+  ]);
+  elements.filterProvider.value = provider;
+  elements.filterStatus.value = status;
+}
 
-  if (!stillMatches) {
-    if (existingRow) removeRowById(ruleId, emptyMessage);
-    return;
-  }
+function filterIndicator(hasActive) {
+  elements.filterToggle.classList.toggle("active", hasActive);
+}
 
-  if (existingRow) {
-    existingRow.replaceWith(templates.ruleRow(rule, viewMode));
-  } else {
-    insertRowAtTop(rule, viewMode);
-  }
+function viewModeButtons(viewMode) {
+  DOM.qsa(".segment", elements.viewSwitch).forEach(button => {
+    button.classList.toggle("active", button.dataset.view === viewMode);
+  });
+}
+
+function setFilterPanelOpen(isOpen) {
+  if (isOpen === !elements.filterPanel.hidden) return;
+  Motion.reflow(
+    DOM.qs("#page-rules"),
+    `.filter-panel:not([hidden]), ${REFLOW_TARGETS}`,
+    () => {
+      elements.filterPanel.hidden = !isOpen;
+      elements.filterToggle.classList.toggle("open", isOpen);
+    },
+    { unfold: true }
+  );
+}
+
+function isFilterPanelOpen() {
+  return !elements.filterPanel.hidden;
+}
+
+function findRow(ruleId) {
+  const row = rowNodes.get(ruleId);
+  return row && row.isConnected ? row : null;
 }
 
 function scrollToAndHighlight(ruleId) {
-  if (!ruleId) return;
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      const row = elements.ruleList.querySelector(`[data-rule-id="${ruleId}"]`);
-      if (!row) return;
-
-      row.classList.remove("rule-row-highlight");
-      void row.offsetWidth;
-
-      row.scrollIntoView({ behavior: "smooth", block: "center" });
-      row.classList.add("rule-row-highlight");
-      setTimeout(() => row.classList.remove("rule-row-highlight"), 3000);
-    });
-  });
+  const row = findRow(ruleId);
+  if (!row) return;
+  row.scrollIntoView({ behavior: "smooth", block: "center" });
+  row.classList.add("highlight");
+  setTimeout(() => row.classList.remove("highlight"), HIGHLIGHT_MS);
 }
 
-function prefersReducedMotion() {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
+function openDetails(rule, { origin, getRule, onToggle, onEdit, onDuplicate, onDelete }) {
+  const shell = Dialog.createShell({ kind: "detail", title: rule.name, icon: RulesModel.mainIcon(rule) });
+  const toggle = DOM.switchInput(rule.enabled);
+  const status = DOM.el("label", "detail-status");
+  const statusLabel = DOM.el("span");
+  status.append(statusLabel, toggle);
 
-function playCardMaximizeIn(shell, content, originRect) {
-  if (prefersReducedMotion() || !originRect || !originRect.width) return;
-
-  const targetRect = shell.getBoundingClientRect();
-  if (!targetRect.width || !targetRect.height) return;
-
-  shell.style.animation = "none";
-
-  const dx =
-    originRect.left + originRect.width / 2 - (targetRect.left + targetRect.width / 2);
-  const dy =
-    originRect.top + originRect.height / 2 - (targetRect.top + targetRect.height / 2);
-  const sx = Math.min(Math.max(originRect.width / targetRect.width, 0.001), 1);
-  const sy = Math.min(Math.max(originRect.height / targetRect.height, 0.001), 1);
-
-  const shellAnim = shell.animate(
-    [
-      { transform: `translate(${dx / 10}rem, ${dy / 10}rem) scale(${sx}, ${sy})` },
-      { transform: "translate(0, 0) scale(1, 1)" }
-    ],
-    { duration: 420, easing: "cubic-bezier(0.16, 1, 0.3, 1)", fill: "both" }
-  );
-  shellAnim.finished.then(() => shellAnim.cancel()).catch(() => {});
-
-  if (content) {
-    content.animate(
-      [{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1 }],
-      { duration: 380, easing: "ease-out", fill: "both" }
-    );
-  }
-}
-
-function playCardMaximizeOut(overlay, shell, content, originRect) {
-  if (prefersReducedMotion() || !originRect || !originRect.width) {
-    return Promise.resolve();
+  function refreshStatus() {
+    const { enabled } = getRule(rule.id) || rule;
+    toggle.checked = enabled;
+    shell.headIcon.classList.toggle("accent", enabled);
+    DOM.setText(statusLabel, I18n.t(enabled ? "rules.detail.active" : "rules.detail.inactive"));
   }
 
-  const currentRect = shell.getBoundingClientRect();
-  if (!currentRect.width || !currentRect.height) return Promise.resolve();
-
-  const dx =
-    originRect.left + originRect.width / 2 - (currentRect.left + currentRect.width / 2);
-  const dy =
-    originRect.top + originRect.height / 2 - (currentRect.top + currentRect.height / 2);
-  const sx = Math.max(originRect.width / currentRect.width, 0.001);
-  const sy = Math.max(originRect.height / currentRect.height, 0.001);
-
-  overlay.animate([{ opacity: 1 }, { opacity: 0 }], {
-    duration: 240,
-    easing: "ease-in",
-    fill: "forwards"
-  });
-  if (content) {
-    content.animate([{ opacity: 1 }, { opacity: 0 }], {
-      duration: 140,
-      easing: "ease-in",
-      fill: "forwards"
-    });
-  }
-  const shellAnim = shell.animate(
-    [
-      { transform: "translate(0, 0) scale(1, 1)" },
-      {
-        transform: `translate(${dx / 10}rem, ${dy / 10}rem) scale(${sx}, ${sy})`
-      }
-    ],
-    { duration: 240, easing: "cubic-bezier(0.4, 0, 1, 1)", fill: "forwards" }
-  );
-  return shellAnim.finished.catch(() => {});
-}
-
-function openDetailsDialog(rule, originEl, actions) {
-  Dialog.close();
-
-  const originRect = originEl ? originEl.getBoundingClientRect() : null;
-
-  const overlay = DOM.el("div", "dialog-overlay");
-  const dialogEl = DOM.el("div", "dialog wide rule-detail-dialog");
-  const content = DOM.el("div", "rule-detail-content");
-
-  const head = DOM.el("header", "dialog-head");
-  const headText = DOM.el("div", "dialog-head-text");
-  head.appendChild(headText);
-  const closeBtn = Icons.iconButton("dialog-close", "close", I18n.t("ruleDialog.close"));
-  head.appendChild(closeBtn);
-  content.appendChild(head);
-
-  const body = DOM.el("div", "dialog-body");
-  content.appendChild(body);
-  dialogEl.appendChild(content);
-  overlay.appendChild(dialogEl);
-
-  function refreshBody() {
-    const fresh = AppState.getAllRules().find(r => r.id === rule.id) || rule;
-
-    headText.innerHTML = "";
-    const titleRow = DOM.el("div", "dialog-head-title-row");
-    titleRow.appendChild(DOM.el("strong", null, fresh.name));
-    titleRow.appendChild(
-      DOM.el(
-        "span",
-        `chip ${fresh.enabled ? "ok" : "off"}`,
-        fresh.enabled ? I18n.t("rules.detail.active") : I18n.t("rules.detail.inactive")
-      )
-    );
-    headText.appendChild(titleRow);
-    headText.appendChild(
-      DOM.el("span", "dialog-head-sub", I18n.t(`events.${fresh.event.type}`))
-    );
-
-    body.innerHTML = "";
-    body.appendChild(templates.ruleDetails(fresh));
-  }
-  refreshBody();
-
-  let closed = false;
-  function stopListening() {
-    document.removeEventListener("keydown", onKeydown);
-  }
-  function dismiss() {
-    if (closed) return;
-    closed = true;
-    stopListening();
-    playCardMaximizeOut(overlay, dialogEl, content, originRect).then(() =>
-      overlay.remove()
-    );
-  }
-  function jumpTo(action) {
-    if (closed) return;
-    closed = true;
-    stopListening();
-    overlay.remove();
-    action();
-  }
-  function onKeydown(event) {
-    if (event.key === "Escape") dismiss();
+  function leaveTo(action) {
+    const fresh = getRule(rule.id);
+    Dialog.close();
+    if (fresh) action(fresh);
   }
 
-  closeBtn.addEventListener("click", dismiss);
-  overlay.addEventListener("click", event => {
-    if (event.target === overlay) dismiss();
-  });
-  document.addEventListener("keydown", onKeydown);
-
-  body.addEventListener("click", event => {
-    const target = event.target.closest("[data-action]");
-    if (!target) return;
-    const fresh = AppState.getAllRules().find(r => r.id === rule.id);
-    if (!fresh) return;
-    switch (target.dataset.action) {
-      case "toggle":
-        actions.onToggle(fresh).then(() => {
-          if (!closed) refreshBody();
-        });
-        break;
-      case "edit":
-        jumpTo(() => actions.onEdit(fresh));
-        break;
-      case "duplicate":
-        jumpTo(() => actions.onDuplicate(fresh));
-        break;
-      case "delete":
-        jumpTo(() => actions.onDelete(fresh));
-        break;
-    }
+  toggle.addEventListener("change", async () => {
+    shell.headIcon.classList.toggle("accent", toggle.checked);
+    await onToggle(getRule(rule.id));
+    refreshStatus();
   });
 
-  Dialog.getRoot().appendChild(overlay);
-  playCardMaximizeIn(dialogEl, content, originRect);
+  const editBtn = Icons.labeled("btn btn-accent", "edit", I18n.t("rules.detail.edit"));
+  editBtn.addEventListener("click", () => leaveTo(onEdit));
+  const duplicateBtn = Icons.labeled("btn btn-quiet", "copy", I18n.t("rules.detail.duplicate"));
+  duplicateBtn.addEventListener("click", () => leaveTo(onDuplicate));
+  const deleteBtn = Icons.labeled("btn btn-quiet danger", "trash", I18n.t("rules.detail.delete"));
+  deleteBtn.addEventListener("click", () => leaveTo(onDelete));
+
+  shell.subtitleEl.replaceWith(templates.flow(rule));
+  shell.body.append(status, templates.details(rule));
+  shell.foot.append(editBtn, duplicateBtn, deleteBtn);
+  refreshStatus();
+  Dialog.open(shell, { origin });
 }
 
 function init() {
   queryElements();
+  emptyState = templates.emptyState();
 }
 
 export default {
   init,
   getElements,
-  templates,
   renderList,
   populateFilterSelects,
-  countLabelUpdate,
   filterIndicator,
   viewModeButtons,
-  openFilterPanel,
-  closeFilterPanel,
+  setFilterPanelOpen,
   isFilterPanelOpen,
-  patchAdded,
-  patchRemoved,
-  patchUpdated,
   scrollToAndHighlight,
-  openDetailsDialog
+  openDetails
 };

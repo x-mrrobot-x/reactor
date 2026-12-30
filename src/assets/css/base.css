@@ -1,50 +1,99 @@
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
 html {
   font-size: 62.5%;
-  background: var(--bg);
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
 }
 
-html,
 body {
   margin: 0;
-  padding: 0;
-  color: var(--text);
-  font-family: var(--sans);
-  -webkit-tap-highlight-color: transparent;
-  transition: color 0.15s;
-}
-
-body {
-  position: relative;
   height: 100%;
   overflow: hidden;
-  background: var(--bg);
-  padding-bottom: 0;
   overscroll-behavior: none;
-  font-size: 1.6rem;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: var(--fs-md);
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h2,
+h3,
+h4,
+p,
+dl,
+dd {
+  margin: 0;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  margin: 0;
+  color: inherit;
+  font: inherit;
 }
 
 button {
-  font-family: inherit;
-  cursor: pointer;
+  padding: 0;
   border: 0;
   background: none;
-  color: inherit;
-  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+  user-select: none;
 }
 
-:focus-visible {
-  outline: 0.2rem solid var(--accent);
-  outline-offset: 0.2rem;
+button:disabled {
+  cursor: not-allowed;
+}
+
+svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+[hidden] {
+  display: none !important;
 }
 
 ::placeholder {
-  color: var(--placeholder);
+  color: var(--text-faint);
   opacity: 1;
+}
+
+:focus-visible {
+  outline: 0.2rem solid var(--accent-text);
+  outline-offset: 0.2rem;
 }

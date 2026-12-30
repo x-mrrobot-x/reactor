@@ -1,0 +1,47 @@
+import org.json.JSONObject;
+
+String LIFECYCLE_LOCK = "reactor:lifecycle".intern();
+String CONFIG_LOCK = "reactor:config".intern();
+String CORRUPTED_CONFIG = "corrupted_config";
+
+String describeError(Throwable error) {
+    Throwable cause = error;
+    while (cause.getCause() != null) cause = cause.getCause();
+    String message = cause.getMessage();
+    if (cause instanceof IllegalStateException && message != null) return message;
+    return cause.getClass().getSimpleName() + (message != null ? ": " + message : "");
+}
+
+JSONObject failure(String code, String message) {
+    tasker.log("Reactor: " + action + ": " + message);
+    JSONObject result = new JSONObject();
+    result.put("ok", false);
+    result.put("code", code);
+    result.put("error", message);
+    return result;
+}
+
+Object storedReactor() {
+    Object instance = tasker.getJavaVariable("reactorInstance");
+    return instance == void ? null : instance;
+}
+
+boolean hasLegacyMonitor() {
+    Object instance = storedReactor();
+    return instance != null && instance.alive == void;
+}
+
+Object activeReactor() {
+    Object instance = storedReactor();
+    return instance != null && instance.alive.get() ? instance : null;
+}
+
+JSONObject monitorStatus() {
+    Object reactor = activeReactor();
+    JSONObject status = new JSONObject();
+    status.put("ok", true);
+    status.put("monitorActive", reactor != null);
+    status.put("monitorStartedAt", reactor != null ? reactor.startedAt : JSONObject.NULL);
+    status.put("accessibilityOn", tasker.getAccessibilityService() != null);
+    return status;
+}

@@ -1,0 +1,3 @@
+source(workDir + "/core/lifecycle.bsh");
+
+return stopMonitor();

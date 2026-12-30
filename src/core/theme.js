@@ -1,6 +1,6 @@
 function applyTheme(theme) {
   const value = theme === "light" ? "light" : "dark";
-  document.documentElement.setAttribute("data-theme", value);
+  document.documentElement.dataset.theme = value;
   document.documentElement.style.colorScheme = value;
 }
 

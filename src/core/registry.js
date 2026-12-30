@@ -1,10 +1,5 @@
-const CONDITION_OPERATORS = {
-  match: "Igual a",
-  contains: "Contém",
-  starts_with: "Começa com",
-  ends_with: "Termina com",
-  regex: "Regex"
-};
+const TEXT_OPERATORS = ["match", "contains", "starts_with", "ends_with", "regex"];
+const PACKAGE_OPERATORS = ["match", "contains", "starts_with", "regex"];
 
 const CONDITION_OPERATOR_SYMBOLS = {
   match: "=",
@@ -16,338 +11,164 @@ const CONDITION_OPERATOR_SYMBOLS = {
 
 const PROVIDER_REGISTRY = {
   keyboard: {
-    name: "Keyboard",
-    description: "Eventos relacionados à digitação",
     icon: "keyboard",
     events: {
       typed_text: {
-        label: "Texto digitado",
         matchField: "input",
-        allowedOperators: [
-          "match",
-          "contains",
-          "starts_with",
-          "ends_with",
-          "regex"
-        ],
-        fieldOperatorOverrides: {
-          input: ["ends_with"],
-          app_package: ["match", "contains", "starts_with", "regex"]
-        },
+        fieldOperators: { input: ["ends_with"], app_package: PACKAGE_OPERATORS },
         conditionFields: ["input", "app_package", "app_name"],
         lockedCondition: true,
-        variables: [
-          { key: "trigger", label: "Gatilho", example: "@pix" },
-          {
-            key: "input",
-            label: "Texto Digitado",
-            example: "Pode me mandar a chave "
-          },
-          {
-            key: "app_package",
-            label: "Pacote do App",
-            example: "com.whatsapp"
-          },
-          {
-            key: "app_name",
-            label: "Nome do App",
-            example: "WhatsApp"
-          }
-        ]
+        variables: ["trigger", "input", "app_package", "app_name"]
       }
     }
   },
   app: {
-    name: "App",
-    description: "Eventos relacionados aos aplicativos",
     icon: "app",
     events: {
       app_opened: {
-        label: "Aplicativo aberto",
         matchField: "app_package",
-        allowedOperators: [
-          "match",
-          "contains",
-          "starts_with",
-          "ends_with",
-          "regex"
-        ],
-        fieldOperatorOverrides: {
-          app_package: ["match", "contains", "starts_with", "regex"]
-        },
+        fieldOperators: { app_package: PACKAGE_OPERATORS },
         lockedCondition: false,
-        variables: [
-          {
-            key: "app_package",
-            label: "Pacote do App",
-            example: "com.whatsapp"
-          },
-          {
-            key: "app_name",
-            label: "Nome do App",
-            example: "WhatsApp"
-          }
-        ]
+        variables: ["app_package", "app_name"]
       }
     }
   },
   notification: {
-    name: "Notification",
-    description: "Eventos de notificações",
     icon: "bell",
     events: {
       notification_received: {
-        label: "Notificação recebida",
         matchField: "body",
-        allowedOperators: [
-          "match",
-          "contains",
-          "starts_with",
-          "ends_with",
-          "regex"
-        ],
-        fieldOperatorOverrides: {
-          app_package: ["match", "contains", "starts_with", "regex"]
-        },
+        fieldOperators: { app_package: PACKAGE_OPERATORS },
         lockedCondition: false,
-        variables: [
-          {
-            key: "app_package",
-            label: "Pacote do App",
-            example: "com.whatsapp"
-          },
-          {
-            key: "app_name",
-            label: "Nome do App",
-            example: "WhatsApp"
-          },
-          {
-            key: "title",
-            label: "Título da Notificação",
-            example: "João Silva"
-          },
-          {
-            key: "body",
-            label: "Corpo da Notificação",
-            example: "Chegou o Pix?"
-          },
-          {
-            key: "full_text",
-            label: "Título + Corpo",
-            example: "João Silva Chegou o Pix?"
-          }
-        ]
+        variables: ["app_package", "app_name", "title", "body", "full_text"]
       }
     }
   },
   clipboard: {
-    name: "Clipboard",
-    description: "Monitoramento da área de transferência",
     icon: "clipboard",
     events: {
       clipboard_changed: {
-        label: "Clipboard alterado",
         matchField: "text",
-        allowedOperators: [
-          "match",
-          "contains",
-          "starts_with",
-          "ends_with",
-          "regex"
-        ],
-        fieldOperatorOverrides: {
-          app_package: ["match", "contains", "starts_with", "regex"]
-        },
+        fieldOperators: { app_package: PACKAGE_OPERATORS },
         lockedCondition: false,
-        variables: [
-          {
-            key: "app_package",
-            label: "Pacote do App",
-            example: "com.whatsapp"
-          },
-          {
-            key: "app_name",
-            label: "Nome do App",
-            example: "WhatsApp"
-          },
-          { key: "text", label: "Conteúdo Copiado", example: "https://..." }
-        ]
+        variables: ["app_package", "app_name", "text"]
       }
     }
   }
 };
+
+const PROVIDER_IDS = Object.keys(PROVIDER_REGISTRY);
+
+const EVENTS = Object.assign({}, ...PROVIDER_IDS.map(id => PROVIDER_REGISTRY[id].events));
 
 function eventsOfProvider(providerId) {
   return Object.keys(PROVIDER_REGISTRY[providerId].events);
 }
 
 function eventDef(eventType) {
-  for (const p of Object.keys(PROVIDER_REGISTRY)) {
-    if (PROVIDER_REGISTRY[p].events[eventType])
-      return PROVIDER_REGISTRY[p].events[eventType];
-  }
-  return null;
+  return EVENTS[eventType] || null;
 }
 
 function allowedOperatorsForEvent(eventType, field) {
-  const def = eventDef(eventType);
-  if (
-    field &&
-    def.fieldOperatorOverrides &&
-    def.fieldOperatorOverrides[field]
-  ) {
-    return def.fieldOperatorOverrides[field];
-  }
-  return def.allowedOperators;
+  return eventDef(eventType).fieldOperators[field] || TEXT_OPERATORS;
 }
 
 function isLockedConditionEvent(eventType) {
-  return !!eventDef(eventType).lockedCondition;
+  return eventDef(eventType).lockedCondition;
 }
 
 function variablesOfEvent(eventType) {
-  return eventDef(eventType).variables || [];
+  return eventDef(eventType).variables;
 }
 
 function conditionFieldsOfEvent(eventType) {
   const def = eventDef(eventType);
-  const all = variablesOfEvent(eventType);
-  if (!def.conditionFields) return all;
-  return def.conditionFields
-    .map(key => all.find(v => v.key === key))
-    .filter(Boolean);
+  return def.conditionFields || def.variables;
 }
 
 function defaultConditionField(eventType) {
-  const def = eventDef(eventType);
-  return (
-    def.matchField || (conditionFieldsOfEvent(eventType)[0] || {}).key || ""
-  );
+  return eventDef(eventType).matchField;
+}
+
+function processorDefaults(eventType) {
+  const locked = isLockedConditionEvent(eventType);
+  return {
+    inputVariable: defaultConditionField(eventType),
+    outputMode: locked ? "replace_field" : "expose_variable"
+  };
 }
 
 const ACTION_REGISTRY = {
   text_replacer: {
-    label: "Text Replacer",
-    archetype: "template",
-    templateFields: ["text"],
+    icon: "type",
     defaultConfig: () => ({ text: "" }),
-    compatibleWith: eventType => eventDef(eventType).lockedCondition === true
+    compatibleWith: isLockedConditionEvent
   },
   clipboard: {
-    label: "Definir Clipboard",
-    archetype: "template",
-    templateFields: ["text"],
+    icon: "clipboard",
     defaultConfig: () => ({ text: "" })
   },
   run_task: {
-    label: "Executar Tarefa",
-    archetype: "template",
-    templateFields: ["par1", "par2"],
+    icon: "play",
     defaultConfig: () => ({ task: "", par1: "", par2: "" })
   },
   open_url: {
-    label: "Abrir URL",
-    archetype: "template",
-    templateFields: ["url"],
+    icon: "link",
     defaultConfig: () => ({ url: "" })
   },
   notification: {
-    label: "Criar Notificação",
-    archetype: "template",
-    templateFields: ["title", "body"],
+    icon: "bell",
     defaultConfig: () => ({ title: "", body: "" })
   },
   search: {
-    label: "Pesquisar",
-    archetype: "template",
-    templateFields: ["query"],
+    icon: "search",
     defaultConfig: () => ({ engine: "google", query: "{input}" })
   },
   open_app: {
-    label: "Abrir App",
-    archetype: "selector",
+    icon: "app",
     defaultConfig: () => ({ package: "" })
   },
   ai: {
-    label: "Processar com IA",
-    archetype: "processor",
+    icon: "sparkles",
     producesVariable: "ai_result",
-    defaultConfig: eventType => ({
-      inputVariable: eventDef(eventType).lockedCondition
-        ? "input"
-        : defaultConditionField(eventType),
-      systemInstructions: "",
-      outputMode: eventDef(eventType).lockedCondition
-        ? "replace_field"
-        : "expose_variable"
-    })
+    defaultConfig: eventType => ({ systemInstructions: "", ...processorDefaults(eventType) })
   },
   translate: {
-    label: "Traduzir",
-    archetype: "processor",
+    icon: "languages",
     producesVariable: "translate_result",
-    defaultConfig: eventType => ({
-      inputVariable: eventDef(eventType).lockedCondition
-        ? "input"
-        : defaultConditionField(eventType),
-      language: "en",
-      outputMode: eventDef(eventType).lockedCondition
-        ? "replace_field"
-        : "expose_variable"
-    })
+    defaultConfig: eventType => ({ language: "en", ...processorDefaults(eventType) })
   }
 };
 
 function allowedActionTypesForEvent(eventType) {
   return Object.keys(ACTION_REGISTRY).filter(type => {
-    const meta = ACTION_REGISTRY[type];
-    return meta.compatibleWith ? meta.compatibleWith(eventType) : true;
+    const { compatibleWith } = ACTION_REGISTRY[type];
+    return !compatibleWith || compatibleWith(eventType);
   });
 }
 
 function defaultActionConfig(actionType, eventType) {
   const meta = ACTION_REGISTRY[actionType];
-  if (!meta) return {};
-  return meta.defaultConfig(eventType);
+  return meta ? meta.defaultConfig(eventType) : {};
 }
 
 function outputModeIds(eventType) {
-  const ids = [];
-  if (isLockedConditionEvent(eventType)) ids.push("replace_field");
-  ids.push("expose_variable");
-  return ids;
+  return isLockedConditionEvent(eventType)
+    ? ["replace_field", "expose_variable"]
+    : ["expose_variable"];
 }
 
 function availableVariablesAt(draft, actionIndex) {
-  const vars = variablesOfEvent(draft.event.type).slice();
-  const limit = Math.min(actionIndex, draft.actions.length);
-  for (let i = 0; i < limit; i++) {
-    const prevAction = draft.actions[i];
-    const meta = ACTION_REGISTRY[prevAction.type];
-    if (meta && meta.archetype === "processor") {
-      vars.push({
-        key: meta.producesVariable
-      });
-    }
-  }
-  return vars;
+  const produced = draft.actions
+    .slice(0, actionIndex)
+    .map(action => ACTION_REGISTRY[action.type]?.producesVariable)
+    .filter(Boolean);
+  return [...new Set([...variablesOfEvent(draft.event.type), ...produced])];
 }
 
-const SEARCH_ENGINES = [
-  ["google", "Google"],
-  ["bing", "Bing"],
-  ["duckduckgo", "DuckDuckGo"],
-  ["youtube", "YouTube"]
-];
+const SEARCH_ENGINES = ["google", "bing", "duckduckgo", "youtube"];
 
-const LANG_OPTIONS = [
-  ["en", "Inglês"],
-  ["es", "Espanhol"],
-  ["fr", "Francês"],
-  ["de", "Alemão"],
-  ["it", "Italiano"],
-  ["pt", "Português"]
-];
+const LANGUAGES = ["en", "es", "fr", "de", "it", "pt"];
 
 const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
 
@@ -365,12 +186,12 @@ const GEMINI_MODEL_OPTIONS = [
 ];
 
 export default {
-  CONDITION_OPERATORS,
   CONDITION_OPERATOR_SYMBOLS,
   PROVIDER_REGISTRY,
+  PROVIDER_IDS,
   ACTION_REGISTRY,
   SEARCH_ENGINES,
-  LANG_OPTIONS,
+  LANGUAGES,
   GEMINI_MODEL_OPTIONS,
   DEFAULT_GEMINI_MODEL,
   eventsOfProvider,

@@ -1,26 +1,33 @@
-import org.json.JSONObject;
 import android.util.Base64;
+import java.util.concurrent.Callable;
+import java.util.concurrent.FutureTask;
+import org.json.JSONObject;
 
 String action = tasker.getVariable("action");
 String callId = tasker.getVariable("call_id");
 String workDir = tasker.getVariable("work_dir");
 
-String systemLanguage = tasker.getVariable("sys_lang_code");
-if (systemLanguage != null && systemLanguage.trim().length() > 0) {
-    tasker.setJavaVariable("reactorSystemLanguage", systemLanguage.trim());
-}
+FutureTask job = new FutureTask(new Callable() {
+    public Object call() {
+        return source(workDir + "/router.bsh").toString();
+    }
+});
+job.run();
 
-String routerPayload = null;
+String payload;
 try {
-    routerPayload = source(workDir + "/reactor_router.bsh");
-} catch (Throwable e) {
-    JSONObject err = new JSONObject();
-    err.put("ok", false);
-    err.put("error", "Falha ao carregar o router: " + e.toString());
-    routerPayload = err.toString();
+    payload = (String) job.get();
+} catch (Throwable error) {
+    Throwable cause = error;
+    while (cause.getCause() != null) cause = cause.getCause();
+    tasker.log("Reactor: " + action + ": " + cause);
+    JSONObject failed = new JSONObject();
+    failed.put("ok", false);
+    failed.put("error", "Falha nos scripts do Reactor. " + cause.getMessage());
+    payload = failed.toString();
 }
 
-String envelopeJson = "{\"id\":\"" + callId + "\",\"payload\":" + routerPayload + "}";
+if (callId == null || callId.length() == 0) return "";
 
-byte[] bytes = envelopeJson.getBytes("UTF-8");
-return Base64.encodeToString(bytes, Base64.NO_WRAP);
+String envelope = "{\"id\":" + JSONObject.quote(callId) + ",\"payload\":" + payload + "}";
+return Base64.encodeToString(envelope.getBytes("UTF-8"), Base64.NO_WRAP);

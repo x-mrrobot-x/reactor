@@ -7,7 +7,7 @@ let elements = null;
 
 function queryElements() {
   elements = {
-    themeSelect: DOM.qs("#theme-select"),
+    themeSwitch: DOM.qs("#theme-switch"),
     langSelect: DOM.qs("#lang-select"),
     geminiModelValue: DOM.qs("#gemini-model-value"),
     geminiThinkingValue: DOM.qs("#gemini-thinking-value"),
@@ -25,30 +25,37 @@ function getElements() {
   return elements;
 }
 
-function renderGeminiSummary() {
-  const summary = SettingsModel.summarizeGemini();
-  elements.geminiModelValue.textContent = SettingsModel.geminiModelLabel(summary.model);
-  elements.geminiThinkingValue.textContent = I18n.t(
-    summary.thinkingEnabled ? "settings.ai.thinkingOn" : "settings.ai.thinkingOff"
-  );
-  elements.geminiKeysValue.textContent = summary.total
-    ? I18n.t("settings.ai.keysSummary", { ready: summary.ready, total: summary.total })
-    : I18n.t("settings.ai.keysNone");
-  elements.geminiWarning.textContent = SettingsModel.isGeminiConfigured()
-    ? ""
-    : I18n.t("settings.ai.apiKeyMissingWarning");
-}
-
-function applyToForm() {
+function renderPreferences() {
   const settings = AppState.getSettings();
-  elements.themeSelect.value = settings.theme || "dark";
+  DOM.qs(`[value="${settings.theme === "light" ? "light" : "dark"}"]`, elements.themeSwitch).checked = true;
   elements.langSelect.value = settings.language || "pt";
   elements.fileLoggingToggle.checked = !!settings.fileLoggingEnabled;
-  renderGeminiSummary();
+}
+
+function renderGemini() {
+  const summary = SettingsModel.summarizeGemini();
+  DOM.setText(elements.geminiModelValue, SettingsModel.geminiModelLabel(summary.model));
+  DOM.setText(
+    elements.geminiThinkingValue,
+    I18n.t(summary.thinkingEnabled ? "settings.ai.thinkingOn" : "settings.ai.thinkingOff")
+  );
+  DOM.setText(
+    elements.geminiKeysValue,
+    summary.total
+      ? I18n.t("settings.ai.keysSummary", { ready: summary.ready, total: summary.total })
+      : I18n.t("settings.ai.keysNone")
+  );
+  elements.geminiWarning.hidden = SettingsModel.isGeminiConfigured();
+}
+
+function render() {
+  renderPreferences();
+  renderGemini();
 }
 
 function init() {
   queryElements();
+  DOM.qs("#about-logo").src = DOM.qs("#brand-logo").src;
 }
 
-export default { init, getElements, applyToForm, renderGeminiSummary };
+export default { init, getElements, render };

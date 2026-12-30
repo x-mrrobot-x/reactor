@@ -1,7 +1,7 @@
 {
   "name": "reactor",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "description": "Painel WebView para automação de eventos Android via Tasker",
   "scripts": {
@@ -11,7 +11,6 @@
   },
   "devDependencies": {
     "vite": "^8.0.0",
-    "vite-plugin-singlefile": "^2.3.3",
-    "html-minifier-terser": "^7.2.0"
+    "vite-plugin-singlefile": "^2.3.3"
   }
 }

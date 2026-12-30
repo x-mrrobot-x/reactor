@@ -1,0 +1,23 @@
+import org.json.JSONObject;
+
+source(workDir + "/core/config_store.bsh");
+source(workDir + "/core/gemini_keys.bsh");
+source(workDir + "/core/key_sealing.bsh");
+source(workDir + "/core/clipboard_profile.bsh");
+
+JSONObject incoming = new JSONObject(tasker.getVariable("config")).getJSONObject("config");
+incoming.getJSONObject("providers");
+incoming.getJSONObject("rules_by_provider");
+
+synchronized (CONFIG_LOCK) {
+    Object reactor = activeReactor();
+    JSONObject current = currentConfig();
+    JSONObject stats = current != null ? current.optJSONObject("stats") : null;
+    if (stats != null) incoming.put("stats", stats);
+    sealKeys(incoming, current);
+    writeConfig(incoming);
+    if (reactor != null) reactor.applyConfig(incoming);
+}
+
+syncClipboardProfile(activeReactor() != null && isProviderOn(incoming, "clipboard"));
+return monitorStatus();

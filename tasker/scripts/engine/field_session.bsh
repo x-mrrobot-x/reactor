@@ -1,0 +1,78 @@
+import android.os.Bundle;
+import android.view.accessibility.AccessibilityNodeInfo;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+
+long OWN_WRITE_WINDOW_MS = 300;
+String LOADING_MARK = "\u23F3";
+
+long lastWriteAt = 0;
+String lastWrittenText = null;
+List loadingSessions = Collections.synchronizedList(new ArrayList());
+
+boolean isOwnWrite(String text) {
+    if (System.currentTimeMillis() - lastWriteAt < OWN_WRITE_WINDOW_MS) return true;
+    if (text.equals(lastWrittenText)) return true;
+    lastWrittenText = null;
+    return false;
+}
+
+boolean writeField(AccessibilityNodeInfo node, String text) {
+    Bundle args = new Bundle();
+    args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
+    lastWrittenText = text;
+    lastWriteAt = System.currentTimeMillis();
+    return node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+}
+
+Object Session(AccessibilityNodeInfo node, int ruleCount) {
+    AtomicInteger pending = new AtomicInteger(ruleCount);
+    String input = "";
+    String loading = null;
+    boolean isSettled = false;
+    return this;
+}
+
+void showLoading(Object session) {
+    session.loading = session.input + LOADING_MARK;
+    loadingSessions.add(session);
+    writeField(session.node, session.loading);
+    if (!alive.get()) restoreInput(session);
+}
+
+String mergeWithTyped(AccessibilityNodeInfo node, String loading, String text) {
+    if (!node.refresh() || node.getText() == null) return text;
+    String current = node.getText().toString();
+    return current.contains(loading) ? current.replace(loading, text) : text;
+}
+
+void settleField(Object session, String text) {
+    if (session.node == null) return;
+    synchronized (session) {
+        String loading = session.loading;
+        session.loading = null;
+        session.isSettled = true;
+        if (loading == null) {
+            writeField(session.node, text);
+            return;
+        }
+        loadingSessions.remove(session);
+        writeField(session.node, mergeWithTyped(session.node, loading, text));
+    }
+}
+
+void restoreInput(Object session) {
+    settleField(session, session.input);
+}
+
+void closeRule(Object session) {
+    if (session.pending.decrementAndGet() > 0) return;
+    if (!session.isSettled) settleField(session, "");
+}
+
+void restoreFields() {
+    Object[] sessions = loadingSessions.toArray();
+    for (int i = 0; i < sessions.length; i++) restoreInput(sessions[i]);
+}

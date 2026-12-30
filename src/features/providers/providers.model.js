@@ -1,14 +1,9 @@
 import AppState from "../../core/app-state.js";
-import Registry from "../../core/registry.js";
 import I18n from "../../core/i18n.js";
-
-function listProviderIds() {
-  return Object.keys(Registry.PROVIDER_REGISTRY);
-}
+import Registry from "../../core/registry.js";
 
 function isEnabled(id) {
-  const providers = AppState.getConfig().providers || {};
-  return !!(providers[id] && providers[id].enabled);
+  return !!AppState.getConfig().providers[id]?.enabled;
 }
 
 function isLive(id) {
@@ -16,21 +11,17 @@ function isLive(id) {
 }
 
 function activeCount() {
-  const providers = AppState.getConfig().providers || {};
-  return listProviderIds().filter(id => providers[id] && providers[id].enabled)
-    .length;
+  return Registry.PROVIDER_IDS.filter(isEnabled).length;
 }
 
 function buildSetEnabledMutation(id, enabled) {
-  const providerName = I18n.t(`providers.${id}.name`);
+  const name = I18n.t(`providers.${id}.name`);
   return {
-    message: enabled
-      ? I18n.t("providers.toast.enabled", { name: providerName })
-      : I18n.t("providers.toast.disabled", { name: providerName }),
+    message: I18n.t(enabled ? "providers.toast.enabled" : "providers.toast.disabled", { name }),
     mutateFn: () => {
       AppState.getConfig().providers[id].enabled = enabled;
     }
   };
 }
 
-export default { listProviderIds, isEnabled, isLive, activeCount, buildSetEnabledMutation };
+export default { isEnabled, isLive, activeCount, buildSetEnabledMutation };

@@ -1,0 +1,20 @@
+import android.provider.Settings;
+import org.json.JSONObject;
+
+source(workDir + "/core/config_store.bsh");
+source(workDir + "/core/gemini_keys.bsh");
+source(workDir + "/core/clipboard_profile.bsh");
+
+JSONObject status = monitorStatus();
+status.put("clipboardOverlayPermission", Settings.canDrawOverlays(context));
+
+String result;
+boolean wantsClipboard;
+synchronized (CONFIG_LOCK) {
+    JSONObject config = currentConfig();
+    wantsClipboard = status.getBoolean("monitorActive") && isProviderOn(config, "clipboard");
+    status.put("config", config != null ? withOpenKeys(config) : JSONObject.NULL);
+    result = status.toString();
+}
+syncClipboardProfile(wantsClipboard);
+return result;

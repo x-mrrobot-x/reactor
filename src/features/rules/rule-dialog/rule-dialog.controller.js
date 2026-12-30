@@ -2,76 +2,52 @@ import RuleDialogModel from "./rule-dialog.model.js";
 import RuleDialogView from "./rule-dialog.view.js";
 import AppState from "../../../core/app-state.js";
 import Dialog from "../../../core/dialog.js";
-import Toast from "../../../core/toast.js";
-import Registry from "../../../core/registry.js";
 import I18n from "../../../core/i18n.js";
-import Utils from "../../../lib/utils.js";
+import Registry from "../../../core/registry.js";
+import Toast from "../../../core/toast.js";
 
-let deps = {
-  onRuleAdded: () => {},
-  onRuleUpdated: () => {},
-  onRuleHighlight: () => {},
-  setProviderEnabled: () => {}
-};
+let deps = {};
 
-function confirmActivateProvider(providerId) {
-  const provider = Registry.PROVIDER_REGISTRY[providerId] || {};
-  const providerName = I18n.t(`providers.${providerId}.name`);
-
+function promptActivateProvider(providerId) {
+  if (AppState.getConfig().providers[providerId]?.enabled) return;
   Dialog.showConfirm({
-    icon: provider.icon,
+    icon: Registry.PROVIDER_REGISTRY[providerId].icon,
     title: I18n.t("providers.confirmActivate.title"),
-    text: I18n.t("providers.confirmActivate.text", { name: providerName }),
+    text: I18n.t("providers.confirmActivate.text", { name: I18n.t(`providers.${providerId}.name`) }),
     cancelLabel: I18n.t("providers.confirmActivate.cancel"),
     confirmLabel: I18n.t("providers.confirmActivate.confirm"),
-    confirmVariant: "accent",
-    onConfirm: () => {
-      if (providerId === "clipboard" && !AppState.getClipboardOverlayPermission()) {
-        Toast.show(I18n.t("providers.toast.clipboardPermission"), true);
-      }
-      deps.setProviderEnabled(providerId, true);
-    }
+    onConfirm: () => deps.setProviderEnabled(providerId, true)
   });
 }
 
-function maybePromptActivateProvider(providerId) {
-  const provider = AppState.getConfig().providers[providerId];
-  if (provider && provider.enabled) return;
-  confirmActivateProvider(providerId);
+async function save(draft, existingRule) {
+  const errorKey = RuleDialogModel.validate(draft);
+  if (errorKey) {
+    Toast.show(I18n.t(errorKey), true);
+    return;
+  }
+
+  const { id, mutateFn, message } = RuleDialogModel.buildSaveMutation(draft, existingRule);
+  RuleDialogView.setSaving(true);
+  const response = await AppState.mutateConfig(mutateFn, message);
+  RuleDialogView.setSaving(false);
+  if (response.ok === false) return;
+
+  Dialog.close();
+  deps.onRuleSaved(id);
+  promptActivateProvider(draft.provider);
 }
 
-function handleSave(draft, isEdit, existingRule) {
-  const ruleId = isEdit ? existingRule.id : Utils.generateRuleId();
-  const { mutateFn, message } = RuleDialogModel.buildSaveMutation(
-    draft,
-    isEdit,
-    existingRule,
-    ruleId
-  );
-
-  return AppState.mutateConfig(mutateFn, message, ({ finalRule, providerMoved }) => {
-    if (!finalRule) return;
-    if (isEdit) deps.onRuleUpdated(ruleId, finalRule, providerMoved);
-    else deps.onRuleAdded(finalRule);
-  }).then(response => {
-    if (response.ok !== false) {
-      maybePromptActivateProvider(draft.provider);
-      deps.onRuleHighlight(ruleId);
-    }
-    return response;
+function open(rule) {
+  const draft = RuleDialogModel.createDraft(rule);
+  RuleDialogView.open(draft, {
+    isEdit: !!rule,
+    onSave: () => save(draft, rule)
   });
 }
 
-function open(existingRule) {
-  const isEdit = !!existingRule;
-  const draft = RuleDialogModel.createDraft(existingRule);
-  RuleDialogView.open(draft, isEdit, {
-    onSave: () => handleSave(draft, isEdit, existingRule)
-  });
-}
-
-function init(injectedDeps) {
-  deps = Object.assign({}, deps, injectedDeps);
+function init(injected) {
+  deps = injected;
 }
 
 export default { init, open };

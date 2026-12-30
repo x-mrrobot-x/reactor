@@ -1,3 +1,5 @@
+import Utils from "../lib/utils.js";
+
 const STATUS = Object.freeze({
   READY: "ready",
   COOLDOWN: "cooldown",
@@ -20,10 +22,6 @@ const DAILY_QUOTA_PATTERN = /per_?day|per day|daily/i;
 const INVALID_KEY_PATTERN = /api[_ ]key[_ ](not[_ ]valid|invalid|expired)|api key not found/i;
 const PRECONDITION_PATTERN = /billing|not available in your country|location is not supported/i;
 const TRANSIENT_STATUSES = ["INTERNAL", "UNAVAILABLE", "DEADLINE_EXCEEDED"];
-
-function generateId() {
-  return `key_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-}
 
 function isFiniteNumber(value) {
   return typeof value === "number" && Number.isFinite(value);
@@ -60,8 +58,8 @@ function normalizeSettings(raw, defaultModel) {
     if (!item || typeof item !== "object") return;
     const secret = typeof item.key === "string" ? item.key.trim() : "";
     if (!secret) return;
-    let id = typeof item.id === "string" && item.id ? item.id : generateId();
-    while (seen.has(id)) id = generateId();
+    let id = typeof item.id === "string" && item.id ? item.id : Utils.generateId("key");
+    while (seen.has(id)) id = Utils.generateId("key");
     seen.add(id);
     keys.push({
       id,
@@ -205,7 +203,7 @@ function applyDraft(current, draft) {
     const secret = String(item.key || "").trim();
     if (!secret) return;
     const before = item.id ? previous.get(item.id) : null;
-    const id = before ? before.id : generateId();
+    const id = before ? before.id : Utils.generateId("key");
     const enabled = item.enabled !== false;
     keys.push({ id, label: String(item.label || "").trim(), key: secret, enabled });
 

@@ -1,0 +1,41 @@
+import android.util.Base64;
+import java.security.MessageDigest;
+import javax.crypto.Cipher;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
+
+String CIPHER_PREFIX = "enc1:";
+String CIPHER_SECRET = "frmaDZHvc5kqRVUkKDBx4AIZJFkzfNb3vnyZTa04u4Q";
+int CIPHER_IV_SIZE = 12;
+
+Cipher sharedCipher = null;
+SecretKeySpec sharedKey = null;
+
+Cipher keyCipher(int mode, byte[] iv) {
+    if (sharedCipher == null) {
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(CIPHER_SECRET.getBytes("UTF-8"));
+        sharedKey = new SecretKeySpec(digest, "AES");
+        sharedCipher = Cipher.getInstance("AES/GCM/NoPadding");
+    }
+    sharedCipher.init(mode, sharedKey, new GCMParameterSpec(128, iv));
+    return sharedCipher;
+}
+
+boolean isSealed(String value) {
+    return value.startsWith(CIPHER_PREFIX);
+}
+
+String openKey(String stored) {
+    if (!isSealed(stored)) return stored.trim();
+    try {
+        byte[] packed = Base64.decode(stored.substring(CIPHER_PREFIX.length()), Base64.NO_WRAP);
+        byte[] iv = new byte[CIPHER_IV_SIZE];
+        byte[] body = new byte[packed.length - iv.length];
+        System.arraycopy(packed, 0, iv, 0, iv.length);
+        System.arraycopy(packed, iv.length, body, 0, body.length);
+        return new String(keyCipher(Cipher.DECRYPT_MODE, iv).doFinal(body), "UTF-8");
+    } catch (Throwable error) {
+        tasker.log("Reactor: uma chave de API salva não pôde ser lida e foi ignorada.");
+        return "";
+    }
+}

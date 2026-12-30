@@ -1,0 +1,180 @@
+import java.text.DateFormat;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.HashSet;
+import java.util.Locale;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+long TOTAL_BUDGET_MS = 45000;
+long TRANSIENT_RETRY_MS = 1200;
+long TRANSIENT_COOLDOWN_MS = 30000;
+long MAX_TRANSIENT_COOLDOWN_MS = 600000;
+
+JSONObject keyStatesOf(JSONObject gemini) {
+    JSONObject states = gemini.optJSONObject("keyStates");
+    if (states == null) {
+        states = new JSONObject();
+        gemini.put("keyStates", states);
+    }
+    return states;
+}
+
+Object KeyPick(String id, String secret, String label, long retryAt) {
+    return this;
+}
+
+Object pickKey(HashSet skipped) {
+    long now = System.currentTimeMillis();
+    long retryAt = 0;
+    synchronized (CONFIG_LOCK) {
+        JSONObject gemini = geminiOf(config);
+        JSONObject states = keyStatesOf(gemini);
+        JSONArray keys = keysOf(gemini);
+        for (int i = 0; i < keys.length(); i++) {
+            JSONObject key = keys.getJSONObject(i);
+            String id = key.optString("id", "");
+            if (!key.optBoolean("enabled", true) || skipped.contains(id)) continue;
+            JSONObject state = states.optJSONObject(id);
+            String status = state != null ? state.optString("status", "") : "";
+            if (status.equals("invalid")) continue;
+            long until = status.equals("cooldown") ? state.optLong("until", 0) : 0;
+            if (until > now) {
+                if (retryAt == 0 || until < retryAt) retryAt = until;
+                continue;
+            }
+            String secret = openKey(key.optString("key", ""));
+            String label = key.optString("label", "").trim();
+            if (secret.length() > 0) return KeyPick(id, secret, label.length() > 0 ? label : "nº " + (i + 1), 0);
+        }
+    }
+    return KeyPick(null, null, null, retryAt);
+}
+
+int countActiveKeys() {
+    int count = 0;
+    synchronized (CONFIG_LOCK) {
+        JSONArray keys = keysOf(geminiOf(config));
+        for (int i = 0; i < keys.length(); i++) {
+            JSONObject key = keys.getJSONObject(i);
+            if (key.optBoolean("enabled", true) && key.optString("key", "").length() > 0) count++;
+        }
+    }
+    return count;
+}
+
+long transientCooldown(int streak) {
+    long cooldown = TRANSIENT_COOLDOWN_MS;
+    for (int i = 1; i < streak && cooldown < MAX_TRANSIENT_COOLDOWN_MS; i++) cooldown = cooldown * 2;
+    return Math.min(cooldown, MAX_TRANSIENT_COOLDOWN_MS);
+}
+
+long recordKeyFailure(String id, Object failure) {
+    long now = System.currentTimeMillis();
+    synchronized (CONFIG_LOCK) {
+        JSONObject gemini = geminiOf(config);
+        JSONObject states = keyStatesOf(gemini);
+        JSONObject previous = states.optJSONObject(id);
+        int streak = (previous != null ? previous.optInt("streak", 0) : 0) + 1;
+        long until = failure.kind.equals("transient") ? now + transientCooldown(streak) : failure.until;
+
+        JSONObject state = new JSONObject();
+        state.put("status", failure.kind.equals("invalid") ? "invalid" : "cooldown");
+        state.put("until", until);
+        state.put("reason", failure.reason);
+        state.put("code", failure.status);
+        state.put("lastErrorAt", now);
+        state.put("streak", streak);
+        states.put(id, state);
+        if (id.equals(gemini.optString("activeKeyId", ""))) gemini.remove("activeKeyId");
+        markDirty();
+        return until;
+    }
+}
+
+void recordKeySuccess(String id) {
+    synchronized (CONFIG_LOCK) {
+        JSONObject gemini = geminiOf(config);
+        boolean hadFailure = keyStatesOf(gemini).remove(id) != null;
+        if (!hadFailure && id.equals(gemini.optString("activeKeyId", ""))) return;
+        gemini.put("activeKeyId", id);
+        markDirty();
+    }
+}
+
+void waitRetry() {
+    try {
+        Thread.sleep(TRANSIENT_RETRY_MS + Math.round(Math.random() * 400));
+    } catch (InterruptedException stopped) {
+        return;
+    }
+}
+
+String unavailableMessage(long retryAt) {
+    if (retryAt <= 0) return reactorText("ai.allInvalid", null);
+    Locale locale = new Locale(reactorLanguage());
+    Date date = new Date(retryAt);
+    SimpleDateFormat day = new SimpleDateFormat("yyyyMMdd");
+    boolean isToday = day.format(date).equals(day.format(new Date()));
+    DateFormat format = isToday
+        ? DateFormat.getTimeInstance(DateFormat.SHORT, locale)
+        : DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, locale);
+    return reactorText("ai.allUnavailable", format.format(date));
+}
+
+Object askGemini(String text, String instructions) {
+    String model;
+    boolean isThinking;
+    synchronized (CONFIG_LOCK) {
+        JSONObject gemini = geminiOf(config);
+        model = gemini.optString("model", "");
+        isThinking = gemini.optBoolean("thinkingEnabled", true);
+    }
+    int activeKeys = countActiveKeys();
+    if (model.length() == 0 || activeKeys == 0) return Outcome(null, reactorText("ai.notConfigured", null));
+
+    JSONObject generation = isThinking ? null : reducedThinking(model);
+    String body = buildRequest(text, instructions, generation);
+    HashSet skipped = new HashSet();
+    HashSet retried = new HashSet();
+    long deadline = System.currentTimeMillis() + TOTAL_BUDGET_MS;
+    long retryAt = 0;
+
+    for (int attempts = activeKeys * 2 + 1; attempts > 0; attempts--) {
+        if (!alive.get() || System.currentTimeMillis() > deadline) break;
+        Object key = pickKey(skipped);
+        if (key.id == null) {
+            if (key.retryAt > 0 && (retryAt == 0 || key.retryAt < retryAt)) retryAt = key.retryAt;
+            return Outcome(null, unavailableMessage(retryAt));
+        }
+
+        Object reply = sendToGemini(key.secret, model, body);
+        if (!alive.get()) break;
+        if (reply.status >= 200 && reply.status < 300) {
+            recordKeySuccess(key.id);
+            return readAnswer(reply.body);
+        }
+
+        Object failure = classifyFailure(reply);
+        String message = truncate(failure.message);
+        if (failure.kind.equals("refused")) {
+            if (generation != null && reply.status == 400 && message.toLowerCase().contains("think")) {
+                generation = null;
+                body = buildRequest(text, instructions, null);
+                continue;
+            }
+            logError("o Gemini recusou o pedido (HTTP " + reply.status + ") com a chave " + key.label);
+            return Outcome(null, (reactorText("ai.requestFailed", "" + reply.status) + " " + message).trim());
+        }
+        if (failure.kind.equals("transient") && retried.add(key.id)) {
+            waitRetry();
+            continue;
+        }
+
+        skipped.add(key.id);
+        long until = recordKeyFailure(key.id, failure);
+        if (until > 0 && (retryAt == 0 || until < retryAt)) retryAt = until;
+        logError("chave " + key.label + " fora do rodízio (" + failure.reason + ", HTTP " + reply.status + ")");
+    }
+    return Outcome(null, retryAt > 0 ? unavailableMessage(retryAt) : reactorText("ai.timeout", null));
+}

@@ -1,0 +1,68 @@
+import android.util.AtomicFile;
+import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
+import org.json.JSONObject;
+
+AtomicFile configFile = new AtomicFile(new File(workDir, "reactor.json"));
+
+byte[] readBytes() {
+    synchronized (CONFIG_LOCK) {
+        try {
+            return configFile.readFully();
+        } catch (FileNotFoundException missing) {
+            return new byte[0];
+        }
+    }
+}
+
+JSONObject readConfig() {
+    byte[] bytes = readBytes();
+    if (bytes.length == 0) return null;
+    try {
+        return new JSONObject(new String(bytes, "UTF-8"));
+    } catch (Exception broken) {
+        throw new IllegalStateException(CORRUPTED_CONFIG);
+    }
+}
+
+JSONObject currentConfig() {
+    Object reactor = activeReactor();
+    return reactor != null ? reactor.config : readConfig();
+}
+
+void finishInPlace(byte[] bytes) {
+    File pending = new File(workDir, "reactor.json.new");
+    if (!pending.exists()) return;
+    FileOutputStream stream = new FileOutputStream(configFile.getBaseFile());
+    try {
+        stream.write(bytes);
+    } finally {
+        stream.close();
+    }
+    pending.delete();
+}
+
+void writeConfig(JSONObject config) {
+    byte[] bytes = config.toString(2).getBytes("UTF-8");
+    FileOutputStream stream = configFile.startWrite();
+    try {
+        stream.write(bytes);
+        configFile.finishWrite(stream);
+    } catch (Exception error) {
+        configFile.failWrite(stream);
+        throw error;
+    }
+    finishInPlace(bytes);
+}
+
+boolean isProviderOn(JSONObject config, String provider) {
+    JSONObject providers = config != null ? config.optJSONObject("providers") : null;
+    JSONObject entry = providers != null ? providers.optJSONObject(provider) : null;
+    return entry != null && entry.optBoolean("enabled", false);
+}
+
+JSONObject settingsOf(JSONObject config) {
+    JSONObject settings = config != null ? config.optJSONObject("settings") : null;
+    return settings != null ? settings : new JSONObject();
+}

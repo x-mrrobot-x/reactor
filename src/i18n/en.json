@@ -1,6 +1,6 @@
 {
   "app": {
-    "title": "REACTOR",
+    "title": "Reactor",
     "tagline": "React to Android events in real time."
   },
   "nav": {
@@ -10,41 +10,22 @@
     "settings": "Settings"
   },
   "monitor": {
-    "title": "Reactor Monitor",
     "active": "Reacting to events in real time.",
-    "inactive": "No events are being watched."
+    "inactive": "No events are being watched.",
+    "noAccessibility": "Turn on Tasker accessibility."
   },
   "dashboard": {
-    "title": "Dashboard",
-    "subtitle": "Overview of your automations and the monitor's state.",
     "stats": {
-      "rules": "Rules",
       "rulesLabel": "Active rules",
-      "providers": "Providers",
-      "providersLabel": "Active event sources",
-      "executions": "Executions",
-      "executionsLabel": "Rules executed",
-      "uptime": "Uptime",
-      "uptimeLabel": "Since the monitor started"
+      "providersLabel": "Active providers",
+      "executionsLabel": "Executions"
     },
     "flow": {
       "title": "Execution flow",
-      "provider": {
-        "title": "Provider",
-        "desc": "Keyboard, apps, notifications, clipboard and more"
-      },
-      "event": {
-        "title": "Event",
-        "desc": "Typed text, app opened, notification and more"
-      },
-      "conditions": {
-        "title": "Conditions",
-        "desc": "Contains, ends with, regex and more"
-      },
-      "actions": {
-        "title": "Actions",
-        "desc": "Replace text, open app, run task, AI and more"
-      }
+      "provider": "Provider",
+      "event": "Event",
+      "conditions": "Conditions",
+      "actions": "Actions"
     },
     "steps": {
       "title": "Getting started",
@@ -60,13 +41,18 @@
         "title": "Turn on the monitor",
         "desc": "With the monitor active your rules react instantly."
       }
-    }
+    },
+    "core": {
+      "on": "Active",
+      "off": "Stopped",
+      "busy": "Please wait"
+    },
+    "lastRun": "Last rule run"
   },
   "rules": {
     "title": "Rules",
-    "subtitle": "Event, conditions and actions — all in one place.",
-    "addButton": "New Rule",
-    "searchPlaceholder": "Search rules…",
+    "addButton": "New rule",
+    "searchPlaceholder": "Search rules",
     "count": "{{count}} rule",
     "count_plural": "{{count}} rules",
     "duplicateSuffix": " (copy)",
@@ -78,7 +64,8 @@
       "all": "All",
       "active": "Active",
       "inactive": "Inactive",
-      "clear": "Clear filters"
+      "clear": "Clear filters",
+      "title": "Filters"
     },
     "view": {
       "list": "List",
@@ -86,24 +73,20 @@
       "compact": "Compact"
     },
     "empty": {
-      "none": "No rules created yet.",
+      "none": "No rules yet. Tap New rule to create the first one.",
       "search": "No rules found for this search.",
       "filters": "No rules found for the applied filters.",
       "searchAndFilters": "No rules found for this search and the applied filters."
     },
     "flow": {
-      "condition": "condition",
-      "condition_plural": "conditions",
-      "action": "action",
-      "action_plural": "actions"
+      "condition": "{{n}} condition",
+      "condition_plural": "{{n}} conditions",
+      "action": "{{n}} action",
+      "action_plural": "{{n}} actions"
     },
     "detail": {
-      "conditionsTitle": "Conditions ({{count}})",
-      "actionsTitle": "Actions ({{count}})",
-      "noConditions": "No conditions — always runs.",
+      "noConditions": "No conditions: always runs.",
       "noActions": "No actions.",
-      "activate": "Activate rule",
-      "deactivate": "Deactivate rule",
       "edit": "Edit",
       "duplicate": "Duplicate",
       "delete": "Delete",
@@ -131,7 +114,6 @@
     "activeCount": "{{active}} of {{total}} active",
     "activeCount_plural": "{{active}} of {{total}} active",
     "live": "watching",
-    "empty": "No providers available.",
     "toast": {
       "enabled": "{{name}} enabled",
       "disabled": "{{name}} disabled",
@@ -225,13 +207,11 @@
     "pt": "Portuguese"
   },
   "ruleDialog": {
-    "titleNew": "New Rule",
-    "titleEdit": "Edit Rule",
-    "subtitle": "Event, conditions and actions for the rule",
+    "titleNew": "New rule",
+    "titleEdit": "Edit rule",
     "cancel": "Cancel",
     "save": "Save",
     "sections": {
-      "info": "Information",
       "event": "Event",
       "conditions": "Conditions",
       "actions": "Actions"
@@ -244,7 +224,6 @@
       "variable": "Variable",
       "operator": "Operator",
       "value": "Value",
-      "valuePlaceholder": "value",
       "text": "Text",
       "task": "Task",
       "taskPlaceholder": "Task name in Tasker",
@@ -267,16 +246,15 @@
     "moveUp": "Move up",
     "moveDown": "Move down",
     "close": "Close",
-    "noConditions": "No conditions — the rule will always run.",
-    "noActions": "No actions — add at least one for the rule to have any effect.",
+    "noConditions": "No conditions. The rule will always run.",
+    "noActions": "No actions. Add at least one for the rule to have any effect.",
     "conditionN": "Condition {{n}}",
     "hint": {
       "textReplacer": "Use {trigger} to insert the recognized trigger text. The text typed before the trigger (input) is automatically kept before the replacement text.",
       "outputReplace": "The result replaces the entire typed field.",
       "outputExposeAi": "The result becomes available to the rule's next action through {ai_result}.",
       "outputExposeTranslate": "The result becomes available to the rule's next action through {translate_result}.",
-      "geminiMissing": "Gemini API key not configured — this action will fail when triggered. Configure it under Settings > AI · Gemini.",
-      "noVariables": "No variables available"
+      "geminiMissing": "Gemini API key not configured. This action will fail until you add one in Settings > Gemini AI."
     },
     "outputMode": {
       "replaceField": "Replace field",
@@ -288,15 +266,15 @@
       "triggerRequired": "Enter the trigger text ('input' field condition with the 'Ends with' operator)",
       "actionsRemoved": "{{count}} action removed for not being compatible with this event",
       "actionsRemoved_plural": "{{count}} actions removed for not being compatible with this event"
-    }
+    },
+    "saving": "Saving"
   },
   "settings": {
     "title": "Settings",
-    "subtitle": "Preferences, AI, backup and app information.",
     "sections": {
       "general": "General",
-      "ai": "AI · Gemini",
-      "backup": "Backup",
+      "ai": "Gemini AI",
+      "backup": "Settings backup",
       "logging": "Logging",
       "about": "About"
     },
@@ -316,9 +294,9 @@
       "configure": "Configure AI",
       "apiKeyMissingWarning": "Without an available API key, any rule with the \"Process with AI\" action will fail when triggered.",
       "dialog": {
-        "title": "AI · Gemini",
+        "title": "Gemini AI",
         "subtitle": "Model and API keys",
-        "keysHint": "Keys are stored only on this device. When a key exceeds its quota or fails, Reactor automatically moves on to the next one in the list, from top to bottom.",
+        "keysHint": "Keys are encrypted in the Reactor file and in backups. When one runs out of quota or fails, the next in the list takes over.",
         "keyNamePlaceholder": "Key {{n}}",
         "addKey": "Add key",
         "testKeys": "Test keys",
@@ -326,14 +304,8 @@
         "emptyKeys": "No keys added. Add at least one to use AI.",
         "show": "Show key",
         "hide": "Hide key",
-        "enabled": "Key enabled",
-        "moveUp": "Move up",
-        "moveDown": "Move down",
         "remove": "Remove key",
-        "cancel": "Cancel",
-        "save": "Save",
-        "close": "Close",
-        "thinking": "Thinking",
+        "thinking": "Reasoning",
         "thinkingHint": "When off, Reactor asks Gemini for the lowest reasoning level possible: faster and cheaper responses. Some models can't be fully turned off and use the lowest level they accept."
       },
       "status": {
@@ -361,13 +333,13 @@
         "duplicateKey": "There are duplicate keys in the list",
         "nothingToTest": "Add at least one enabled key to test"
       },
-      "thinking": "Thinking",
+      "thinking": "Reasoning",
       "thinkingOn": "On",
       "thinkingOff": "Off"
     },
     "backup": {
-      "export": "Export configuration",
-      "import": "Import configuration"
+      "export": "Export",
+      "import": "Import"
     },
     "logging": {
       "label": "Generate logs",
@@ -380,19 +352,37 @@
     "toast": {
       "saved": "Preferences saved",
       "imported": "Configuration imported",
-      "invalidFile": "Invalid configuration file",
-      "exported": "Configuration exported"
+      "invalidFile": "Invalid configuration file"
     }
   },
   "system": {
     "monitorStarted": "Monitor started",
     "monitorStopped": "Monitor stopped",
-    "configSaved": "Configuration saved",
     "exportedTo": "Exported to Download/{{fileName}}",
     "exportFailed": "Failed to export: {{error}}",
     "dispatchFailed": "Failed to dispatch the task: {{error}}",
     "missingPayload": "Missing payload in response.",
     "timeout": "Timed out waiting for the task's response ({{ms}}ms).",
-    "unknownAction": "Unknown action: {{action}}"
+    "notLoaded": "The configuration has not been loaded from Tasker yet.",
+    "errors": {
+      "accessibility_off": "Turn on Tasker accessibility to use the monitor.",
+      "no_config": "The configuration has not been created in Tasker yet.",
+      "start_failed": "The monitor did not start. {{detail}}",
+      "corrupted_config": "The reactor.json file is corrupted. Replace it with a backup, or delete it to start over.",
+      "unknown_action": "The Tasker scripts are out of date. Copy the tasker/scripts folder again."
+    },
+    "loading": "Connecting to Tasker",
+    "loadFailed": "Could not load",
+    "retry": "Try again"
+  },
+  "format": {
+    "thousands": ","
+  },
+  "time": {
+    "now": "now",
+    "minute": "{{n}} min ago",
+    "hour": "{{n}} h ago",
+    "day": "{{n}} day ago",
+    "day_plural": "{{n}} days ago"
   }
 }

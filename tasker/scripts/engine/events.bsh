@@ -1,0 +1,191 @@
+import android.app.Notification;
+import android.content.ComponentName;
+import android.os.Bundle;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import io.reactivex.Observable;
+import io.reactivex.Scheduler;
+import io.reactivex.functions.Action;
+import io.reactivex.functions.Consumer;
+import io.reactivex.functions.Function;
+import io.reactivex.functions.Predicate;
+import io.reactivex.schedulers.Schedulers;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+int TYPING_PAUSE_MS = 150;
+int SCREEN_CACHE_LIMIT = 200;
+List TRANSIENT_PACKAGES = Arrays.asList(new String[]{
+    "android",
+    "com.android.systemui",
+    "com.android.permissioncontroller",
+    "com.google.android.permissioncontroller",
+    "com.android.packageinstaller",
+    "com.google.android.packageinstaller",
+    "com.lbe.security.miui"
+});
+
+String ownPackage = context.getPackageName();
+String foregroundPackage = "";
+String lastClipboard = null;
+HashMap knownScreens = new HashMap();
+
+String asText(CharSequence value) {
+    return value != null ? value.toString() : "";
+}
+
+String clipboardSignature(String text) {
+    return text.length() + ":" + text.hashCode();
+}
+
+void onTextChanged(AccessibilityEvent event) {
+    String pkg = asText(event.getPackageName());
+    if (event.isPassword() || pkg.equals(ownPackage)) return;
+
+    List texts = event.getText();
+    String typed = texts.isEmpty() ? "" : asText((CharSequence) texts.get(0));
+    if (typed.length() > 0 && keyboardRulesFor(typed).isEmpty()) return;
+
+    AccessibilityNodeInfo node = event.getSource();
+    String text = node != null ? asText(node.getText()) : "";
+    if (text.length() == 0) return;
+    ArrayList rules = keyboardRulesFor(text);
+    if (rules.isEmpty() || isOwnWrite(text)) return;
+
+    HashMap vars = new HashMap();
+    vars.put("app_package", pkg);
+    vars.put("input", text);
+    dispatch(rules, "keyboard", vars, node);
+}
+
+boolean isScreen(String pkg, String className) {
+    String name = pkg + "/" + className;
+    if (knownScreens.containsKey(name)) return knownScreens.get(name) != null;
+    if (knownScreens.size() >= SCREEN_CACHE_LIMIT) knownScreens.clear();
+    Object info = null;
+    try {
+        info = context.getPackageManager().getActivityInfo(new ComponentName(pkg, className), 0);
+    } catch (Exception missing) {
+        info = null;
+    }
+    knownScreens.put(name, info);
+    return info != null;
+}
+
+void onWindowChanged(AccessibilityEvent event) {
+    String pkg = asText(event.getPackageName());
+    if (pkg.length() == 0 || pkg.equals(foregroundPackage) || TRANSIENT_PACKAGES.contains(pkg)) return;
+    if (!isScreen(pkg, asText(event.getClassName()))) return;
+    foregroundPackage = pkg;
+
+    HashMap vars = new HashMap();
+    vars.put("app_package", pkg);
+    dispatch((ArrayList) rulesByProvider.get("app"), "app", vars, null);
+}
+
+void onNotification(AccessibilityEvent event) {
+    String title = "";
+    String body = "";
+    Object data = event.getParcelableData();
+    if (data instanceof Notification) {
+        Bundle extras = ((Notification) data).extras;
+        title = asText(extras.getCharSequence(Notification.EXTRA_TITLE));
+        body = asText(extras.getCharSequence(Notification.EXTRA_BIG_TEXT));
+        if (body.length() == 0) body = asText(extras.getCharSequence(Notification.EXTRA_TEXT));
+    }
+    if (title.length() == 0 && body.length() == 0) {
+        List texts = event.getText();
+        for (int i = 0; i < texts.size(); i++) {
+            String text = asText((CharSequence) texts.get(i));
+            if (i == 0) title = text;
+            else body = (body + " " + text).trim();
+        }
+    }
+    String full = (title + " " + body).trim();
+    String pkg = asText(event.getPackageName());
+    if (full.length() == 0 || (pkg.equals(ownPackage) && isOwnNotification(title, body))) return;
+
+    HashMap vars = new HashMap();
+    vars.put("app_package", pkg);
+    vars.put("title", title);
+    vars.put("body", body);
+    vars.put("full_text", full);
+    dispatch((ArrayList) rulesByProvider.get("notification"), "notification", vars, null);
+}
+
+void handleClipboard(String text) {
+    String signature = clipboardSignature(text);
+    if (signature.equals(lastClipboard)) return;
+    lastClipboard = signature;
+    HashMap vars = new HashMap();
+    vars.put("app_package", foregroundPackage);
+    vars.put("text", text);
+    dispatch((ArrayList) rulesByProvider.get("clipboard"), "clipboard", vars, null);
+}
+
+void onClipboard(String text) {
+    Runnable work = new Runnable() {
+        void run() {
+            handleClipboard(text);
+        }
+    };
+    events.execute(new Runnable() {
+        void run() {
+            guarded("falha ao tratar o clipboard", work);
+        }
+    });
+}
+
+void handleEvent(AccessibilityEvent event) {
+    int type = event.getEventType();
+    if (type == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) onTextChanged(event);
+    else if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) onWindowChanged(event);
+    else if (type == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) onNotification(event);
+}
+
+Predicate ofType(int wanted, boolean expected) {
+    return new Predicate() {
+        boolean test(Object event) {
+            return (event.getEventType() == wanted) == expected;
+        }
+    };
+}
+
+void listen() {
+    int typing = AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED;
+    Scheduler scheduler = Schedulers.from(events);
+
+    Observable relevant = tasker.getAccessibilityEvents().filter(new Predicate() {
+        boolean test(Object event) {
+            return (event.getEventType() & eventMask) != 0;
+        }
+    }).map(new Function() {
+        Object apply(Object event) {
+            return AccessibilityEvent.obtain(event);
+        }
+    }).takeUntil(stopSignal.toObservable()).share();
+
+    Observable typed = relevant.filter(ofType(typing, true)).debounce(TYPING_PAUSE_MS, TimeUnit.MILLISECONDS, scheduler);
+    Observable others = relevant.filter(ofType(typing, false)).observeOn(scheduler);
+
+    subscription = Observable.merge(typed, others).subscribe(new Consumer() {
+        void accept(Object event) {
+            guarded("falha ao tratar um evento", new Runnable() {
+                void run() {
+                    handleEvent(event);
+                }
+            });
+        }
+    }, new Consumer() {
+        void accept(Object error) {
+            shutdownSelf("o monitor parou por erro: " + describeError((Throwable) error));
+        }
+    }, new Action() {
+        void run() {
+            shutdownSelf("o Tasker encerrou os eventos de acessibilidade.");
+        }
+    });
+}

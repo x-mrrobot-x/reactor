@@ -1,0 +1,151 @@
+.backdrop {
+  --core-y: 20.3rem;
+  --lift: 28rem;
+  --power: 100%;
+  position: fixed;
+  inset: 0 0 auto;
+  height: 100%;
+  overflow: hidden;
+  background:
+    radial-gradient(52rem 24rem at 50% 100%, var(--glow-low), transparent),
+    linear-gradient(var(--bg-top), var(--bg-mid) 34%, var(--bg-low) 78%);
+  pointer-events: none;
+}
+
+.backdrop.lifted {
+  --power: 65%;
+}
+
+.backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(44rem 34rem at 50% 0, var(--glow-near), transparent);
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+
+.backdrop.lifted::before {
+  opacity: 0.35;
+}
+
+.backdrop.live.lifted::before {
+  opacity: 1;
+}
+
+.backdrop-stage {
+  position: absolute;
+  inset: 0 0 calc(-1 * var(--lift));
+  transition: transform 0.5s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.backdrop.lifted .backdrop-stage {
+  transform: translate3d(0, calc(-1 * var(--lift)), 0);
+}
+
+.backdrop-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(12rem 12rem at 50% var(--core-y), var(--glow-core), transparent),
+    radial-gradient(26rem 24rem at 50% var(--core-y), var(--glow-near), transparent),
+    radial-gradient(46rem 48rem at 50% var(--core-y), var(--glow-far), transparent);
+  opacity: 0.3;
+  transition: opacity 0.9s;
+}
+
+.backdrop.live .backdrop-stage::before {
+  opacity: 1;
+}
+
+.circuit,
+.traces {
+  position: absolute;
+  inset: 0;
+}
+
+.traces {
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.7s;
+}
+
+.backdrop.ready .traces {
+  opacity: 0.45;
+}
+
+.backdrop.live.ready .traces {
+  opacity: 1;
+}
+
+.backdrop.live.lifted .traces {
+  opacity: 0.7;
+}
+
+.traces g {
+  transition: opacity 0.3s;
+}
+
+.traces .off {
+  opacity: 0.4;
+}
+
+.wire,
+.via {
+  fill: none;
+  stroke: var(--trace);
+  stroke-width: 1.2;
+}
+
+.wire {
+  stroke-opacity: 0.24;
+  stroke-linejoin: round;
+}
+
+.via {
+  stroke-opacity: 0.5;
+}
+
+.pad {
+  fill: var(--trace);
+  fill-opacity: 0.6;
+}
+
+.spark-head,
+.spark-link {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+}
+
+.spark-head {
+  width: 2.4rem;
+  height: 2.4rem;
+  margin: -1.2rem;
+  background:
+    radial-gradient(
+      circle,
+      color-mix(in srgb, var(--spark-tip) var(--power), transparent) 0.12rem,
+      transparent 0.2rem
+    ),
+    radial-gradient(
+      circle,
+      color-mix(in srgb, var(--spark-halo) var(--power), transparent),
+      transparent 68%
+    );
+}
+
+.spark-link {
+  width: 3.8rem;
+  height: 0.18rem;
+  margin: -0.09rem 0 0 -1.9rem;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--spark) var(--power), transparent),
+    transparent
+  );
+}

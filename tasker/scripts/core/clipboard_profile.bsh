@@ -1,0 +1,15 @@
+String CLIPBOARD_PROFILE = "RC 02 - CLIPBOARD WATCHER";
+
+boolean isProfileOn(String name) {
+    String enabled = tasker.getVariable("PENABLED");
+    return enabled != null && ("," + enabled + ",").contains("," + name + ",");
+}
+
+void syncClipboardProfile(boolean wanted) {
+    if (wanted == isProfileOn(CLIPBOARD_PROFILE)) return;
+    try {
+        tasker.setProfileEnabled(CLIPBOARD_PROFILE, wanted);
+    } catch (Throwable error) {
+        tasker.log("Reactor: falha ao ajustar o perfil " + CLIPBOARD_PROFILE + ": " + describeError(error));
+    }
+}

@@ -1,81 +1,40 @@
-import EventBus from "./event-bus.js";
-import Logger from "./logger.js";
-import Environment from "./env.js";
 import AppState from "./app-state.js";
-import ptTranslations from "../i18n/pt.json" with { type: "json" };
-import enTranslations from "../i18n/en.json" with { type: "json" };
-import esTranslations from "../i18n/es.json" with { type: "json" };
+import EventBus from "./event-bus.js";
+import Environment from "./env.js";
+import Logger from "./logger.js";
+import en from "../i18n/en.json" with { type: "json" };
+import es from "../i18n/es.json" with { type: "json" };
+import pt from "../i18n/pt.json" with { type: "json" };
 
-const TRANSLATIONS_BY_LOCALE = {
-  pt: ptTranslations,
-  en: enTranslations,
-  es: esTranslations
-};
+const TRANSLATIONS = { pt, en, es };
+const FALLBACK_LOCALE = "en";
 
-const SUPPORTED = ["pt", "en", "es"];
+let locale = "";
 
-let locale = "en";
-let translations = {};
-
-function interpolate(str, params) {
-  if (!params || typeof str !== "string") return str;
-  return str.replace(/\{\{(\w+)\}\}/g, (_, key) => (key in params ? params[key] : `{{${key}}}`));
+function resolve(key) {
+  return key.split(".").reduce((value, part) => value?.[part], TRANSLATIONS[locale]);
 }
 
-function resolvePath(obj, parts) {
-  let value = obj;
-  for (const part of parts) {
-    if (value == null || typeof value !== "object") return null;
-    value = value[part];
-  }
-  return value;
-}
-
-function resolvePluralKey(key) {
-  const parts = key.split(".");
-  parts[parts.length - 1] += "_plural";
-  return parts;
-}
-
-function resolveValue(key, params) {
-  const value = resolvePath(translations, key.split("."));
-  if (typeof value !== "string") return null;
-  if (params && typeof params.n === "number" && params.n !== 1) {
-    const plural = resolvePath(translations, resolvePluralKey(key));
-    if (typeof plural === "string") return plural;
-  }
-  return value;
-}
-
-function t(key, params) {
-  const value = resolveValue(key, params);
-  if (value === null) {
-    Logger.warn("[i18n]: ", { key, params });
+function t(key, params = {}) {
+  const plural = typeof params.n === "number" && params.n !== 1 ? resolve(`${key}_plural`) : null;
+  const text = plural || resolve(key);
+  if (typeof text !== "string") {
+    Logger.warn(`[I18n] Missing translation: ${key}`);
     return key;
   }
-  return interpolate(value, params);
-}
-
-async function loadTranslations(lang) {
-  try {
-    const data = TRANSLATIONS_BY_LOCALE[lang];
-    if (!data || Object.keys(data).length === 0) throw new Error("Empty translation data");
-    return data;
-  } catch (err) {
-    Logger.error(`[I18n] Failed to load translations for "${lang}":`, err);
-    return {};
-  }
+  return text.replace(/\{\{(\w+)\}\}/g, (match, name) => params[name] ?? match);
 }
 
 function applyDOM() {
   document.documentElement.lang = locale;
   document.querySelectorAll("[data-i18n]").forEach(el => {
-    const translated = t(el.dataset.i18n);
-    if (translated !== el.dataset.i18n) el.textContent = translated;
+    el.textContent = t(el.dataset.i18n);
   });
   document.querySelectorAll("[data-i18n-placeholder]").forEach(el => {
-    const translated = t(el.dataset.i18nPlaceholder);
-    if (translated !== el.dataset.i18nPlaceholder) el.placeholder = translated;
+    el.placeholder = t(el.dataset.i18nPlaceholder);
+  });
+  document.querySelectorAll("[data-i18n-title]").forEach(el => {
+    el.title = t(el.dataset.i18nTitle);
   });
 }
 
@@ -83,23 +42,16 @@ function getLocale() {
   return locale;
 }
 
-async function setLocale(lang) {
-  if (!SUPPORTED.includes(lang)) return;
-  const loaded = await loadTranslations(lang);
-  if (Object.keys(loaded).length === 0) return;
+function setLocale(lang) {
+  if (!TRANSLATIONS[lang] || lang === locale) return;
   locale = lang;
-  translations = loaded;
   applyDOM();
-  EventBus.emit("i18n:changed", { locale: lang });
+  EventBus.emit("i18n:changed", { locale });
 }
 
-async function init() {
-  const preferred = AppState.getSettings().language || Environment.getSystemLanguage();
-  const target = SUPPORTED.includes(preferred) ? preferred : "en";
-  const loaded = await loadTranslations(target);
-  locale = target;
-  translations = Object.keys(loaded).length > 0 ? loaded : {};
-  applyDOM();
+function init() {
+  const lang = AppState.getSettings().language || Environment.getSystemLanguage();
+  setLocale(TRANSLATIONS[lang] ? lang : FALLBACK_LOCALE);
 }
 
-export default { init, t, setLocale, getLocale, SUPPORTED };
+export default { init, t, setLocale, getLocale };

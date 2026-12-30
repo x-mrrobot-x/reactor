@@ -1,0 +1,189 @@
+import io.reactivex.subjects.CompletableSubject;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.json.JSONObject;
+
+int NETWORK_THREADS = 2;
+int NETWORK_QUEUE = 4;
+int NETWORK_IDLE_S = 20;
+int FLUSH_DELAY_S = 30;
+int STOP_WAIT_MS = 300;
+
+ThreadFactory namedThreads(String name) {
+    Thread.UncaughtExceptionHandler handler = new Thread.UncaughtExceptionHandler() {
+        public void uncaughtException(Thread thread, Throwable error) {
+            tasker.log("Reactor: erro em " + name + ": " + describeError(error));
+        }
+    };
+    return new ThreadFactory() {
+        public Thread newThread(Runnable task) {
+            Thread thread = new Thread(task, name);
+            thread.setUncaughtExceptionHandler(handler);
+            return thread;
+        }
+    };
+}
+
+Object Reactor(JSONObject initialConfig) {
+    Object self = this;
+    JSONObject config = initialConfig;
+    long startedAt = System.currentTimeMillis();
+    AtomicBoolean alive = new AtomicBoolean(true);
+    AtomicBoolean isFlushScheduled = new AtomicBoolean(false);
+    boolean isDirty = false;
+    CompletableSubject stopSignal = CompletableSubject.create();
+    Object subscription = null;
+    Object aiLock = new Object();
+    Object aiClient = null;
+
+    ScheduledThreadPoolExecutor events = new ScheduledThreadPoolExecutor(1, namedThreads("reactor_events"));
+    events.setRemoveOnCancelPolicy(true);
+    events.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
+
+    ThreadPoolExecutor network = new ThreadPoolExecutor(
+        NETWORK_THREADS, NETWORK_THREADS, NETWORK_IDLE_S, TimeUnit.SECONDS,
+        new ArrayBlockingQueue(NETWORK_QUEUE), namedThreads("reactor_network")
+    );
+    network.allowCoreThreadTimeOut(true);
+
+    void logInfo(String message) {
+        if (settingsOf(config).optBoolean("fileLoggingEnabled", false)) writeLog("INFO", message);
+    }
+
+    void logError(String message) {
+        tasker.log("Reactor: " + message);
+        if (settingsOf(config).optBoolean("fileLoggingEnabled", false)) writeLog("ERRO", message);
+    }
+
+    boolean guarded(String label, Runnable task) {
+        FutureTask future = new FutureTask(task, null);
+        future.run();
+        try {
+            future.get();
+            return true;
+        } catch (Throwable error) {
+            logError(label + ": " + describeError(error));
+            return false;
+        }
+    }
+
+    source(workDir + "/engine/messages.bsh");
+    source(workDir + "/engine/template.bsh");
+    source(workDir + "/engine/rules.bsh");
+    source(workDir + "/engine/ui_feedback.bsh");
+    source(workDir + "/engine/field_session.bsh");
+    source(workDir + "/engine/actions.bsh");
+    source(workDir + "/engine/pipeline.bsh");
+    source(workDir + "/engine/events.bsh");
+
+    Object loadAiClient() {
+        source(workDir + "/engine/ai_client.bsh");
+        return this;
+    }
+
+    Object ai() {
+        synchronized (aiLock) {
+            if (aiClient == null) aiClient = loadAiClient();
+            return aiClient;
+        }
+    }
+
+    void flush() {
+        synchronized (CONFIG_LOCK) {
+            if (!isDirty) return;
+            writeConfig(config);
+            isDirty = false;
+        }
+    }
+
+    Runnable save = new Runnable() {
+        void run() {
+            flush();
+        }
+    };
+
+    void saveStats() {
+        guarded("falha ao salvar estatísticas", save);
+    }
+
+    void markDirty() {
+        isDirty = true;
+        if (!alive.get() || !isFlushScheduled.compareAndSet(false, true)) return;
+        Runnable task = new Runnable() {
+            void run() {
+                isFlushScheduled.set(false);
+                saveStats();
+            }
+        };
+        events.schedule(task, FLUSH_DELAY_S, TimeUnit.SECONDS);
+    }
+
+    void applyConfig(JSONObject next) {
+        config = next;
+        isDirty = false;
+        compileRules();
+        logInfo("Configuração atualizada");
+    }
+
+    void recordExecution(Object rule, String provider) {
+        synchronized (CONFIG_LOCK) {
+            JSONObject stats = config.optJSONObject("stats");
+            if (stats == null) stats = new JSONObject();
+            stats.put("rulesExecutedCount", stats.optLong("rulesExecutedCount", 0) + 1);
+            stats.put("lastExecutedRuleId", rule.id);
+            stats.put("lastExecutedProvider", provider);
+            stats.put("lastExecutedAt", System.currentTimeMillis());
+            config.put("stats", stats);
+            markDirty();
+        }
+        logInfo("Regra executada: " + rule.name + " (" + provider + ")");
+    }
+
+    void start() {
+        listen();
+        logInfo("Monitor iniciado");
+    }
+
+    void remove() {
+        synchronized (CONFIG_LOCK) {
+            if (!alive.compareAndSet(true, false)) return;
+            saveStats();
+        }
+        stopSignal.onComplete();
+        if (subscription != null) subscription.dispose();
+        events.shutdownNow();
+        network.shutdownNow();
+        if (aiClient != null) aiClient.cancelRequests();
+        events.awaitTermination(STOP_WAIT_MS, TimeUnit.MILLISECONDS);
+        network.awaitTermination(STOP_WAIT_MS, TimeUnit.MILLISECONDS);
+        Runnable cleanup = new Runnable() {
+            void run() {
+                restoreFields();
+            }
+        };
+        guarded("falha ao encerrar", cleanup);
+        logInfo("Monitor parado");
+    }
+
+    void shutdownSelf(String reason) {
+        if (!alive.get()) return;
+        logError(reason);
+        Runnable shutdown = new Runnable() {
+            void run() {
+                remove();
+                if (tasker.getJavaVariable("reactorInstance") == self) {
+                    tasker.setJavaVariable("reactorInstance", null);
+                }
+            }
+        };
+        namedThreads("reactor_shutdown").newThread(shutdown).start();
+    }
+
+    compileRules();
+    return this;
+}

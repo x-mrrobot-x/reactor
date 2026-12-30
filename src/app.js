@@ -1,58 +1,60 @@
 import AppState from "./core/app-state.js";
-import EventBus from "./core/event-bus.js";
+import Backdrop from "./core/backdrop.js";
+import Dialog from "./core/dialog.js";
+import I18n from "./core/i18n.js";
 import Logger from "./core/logger.js";
+import Motion from "./core/motion.js";
+import Navigation from "./core/navigation.js";
+import Scrollbar from "./core/scrollbar.js";
 import Theme from "./core/theme.js";
 import Toast from "./core/toast.js";
-import Dialog from "./core/dialog.js";
-import Icons from "./core/icons.js";
-import I18n from "./core/i18n.js";
-import Scrollbar from "./core/scrollbar.js";
-import Navigation from "./core/navigation.js";
+import DOM from "./lib/dom.js";
 
 import DashboardController from "./features/dashboard/dashboard.controller.js";
 import ProvidersController from "./features/providers/providers.controller.js";
-import RulesController from "./features/rules/rules.controller.js";
 import RuleDialogController from "./features/rules/rule-dialog/rule-dialog.controller.js";
+import RulesController from "./features/rules/rules.controller.js";
 import SettingsController from "./features/settings/settings.controller.js";
 
-async function init() {
+async function loadState() {
+  const result = await AppState.load();
+  if (result.ok === false) {
+    Dialog.showConfirm({
+      title: I18n.t("system.loadFailed"),
+      text: result.error,
+      confirmLabel: I18n.t("system.retry"),
+      onConfirm: loadState
+    });
+    return;
+  }
+
+  const { theme, language } = AppState.getSettings();
+  Theme.applyTheme(theme);
+  I18n.setLocale(language);
+  DOM.qs(".app").classList.remove("loading");
+}
+
+function init() {
   try {
-    Icons.init();
     Toast.init();
     Dialog.init();
     Scrollbar.init();
     Navigation.init();
-    await I18n.init();
+    Backdrop.init();
 
-    DashboardController.init();
+    DashboardController.init({ openRule: RulesController.openDetails });
     ProvidersController.init();
-
     RuleDialogController.init({
-      onRuleAdded: RulesController.patchAdded,
-      onRuleUpdated: RulesController.patchUpdated,
-      onRuleHighlight: RulesController.scrollToAndHighlight,
+      onRuleSaved: RulesController.scrollToAndHighlight,
       setProviderEnabled: ProvidersController.setProviderEnabled
     });
     RulesController.init({ openRuleDialog: RuleDialogController.open });
-
     SettingsController.init();
 
     Theme.applyTheme(AppState.getSettings().theme);
-    EventBus.emit("appstate:changed", { full: true });
-    SettingsController.applyToForm();
-
-    const result = await AppState.load();
-    if (result.hardFail) {
-      Toast.show(result.error, true);
-      return;
-    }
-
-    await I18n.setLocale(AppState.getSettings().language || "pt");
-    Theme.applyTheme(AppState.getSettings().theme);
-    EventBus.emit("appstate:changed", { full: true });
-    SettingsController.applyToForm();
-
-    if (result.error) Toast.show(result.error, true);
+    I18n.init();
+    Motion.enter(DOM.qsa(`#page-${Navigation.getActive()} .enter`));
+    loadState();
   } catch (error) {
     Logger.error("Failed to initialize application:", error);
   }

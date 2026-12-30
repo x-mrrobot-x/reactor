@@ -1,24 +1,28 @@
 import java.util.HashMap;
+import java.util.Locale;
 
 HashMap REACTOR_TEXTS = new HashMap();
-String[] NO_ARGS = new String[0];
 
 void defineText(String key, String pt, String en, String es) {
     REACTOR_TEXTS.put(key, new String[]{pt, en, es});
 }
 
 defineText("ai.notConfigured",
-    "Chave de API do Gemini não configurada. Abra o Reactor > Configurações > IA · Gemini.",
-    "Gemini API key not configured. Open Reactor > Settings > AI · Gemini.",
-    "Clave de API de Gemini no configurada. Abre Reactor > Ajustes > IA · Gemini.");
+    "Chave de API do Gemini não configurada. Abra o Reactor > Config > IA do Gemini.",
+    "Gemini API key not configured. Open Reactor > Settings > Gemini AI.",
+    "Clave de API de Gemini no configurada. Abre Reactor > Ajustes > IA de Gemini.");
 defineText("ai.allUnavailable",
     "Todas as chaves de API do Gemini estão indisponíveis. Nova tentativa possível: {0}.",
     "All Gemini API keys are unavailable. Next attempt possible: {0}.",
     "Todas las claves de API de Gemini no están disponibles. Próximo intento posible: {0}.");
 defineText("ai.allInvalid",
-    "Todas as chaves de API do Gemini foram recusadas. Revise em Reactor > Configurações > IA · Gemini.",
-    "All Gemini API keys were rejected. Review them in Reactor > Settings > AI · Gemini.",
-    "Todas las claves de API de Gemini fueron rechazadas. Revísalas en Reactor > Ajustes > IA · Gemini.");
+    "Todas as chaves de API do Gemini foram recusadas. Revise em Reactor > Config > IA do Gemini.",
+    "All Gemini API keys were rejected. Review them in Reactor > Settings > Gemini AI.",
+    "Todas las claves de API de Gemini fueron rechazadas. Revísalas en Reactor > Ajustes > IA de Gemini.");
+defineText("ai.busy",
+    "Muitos pedidos de IA ao mesmo tempo. Tente de novo em instantes.",
+    "Too many AI requests at once. Try again in a moment.",
+    "Demasiadas solicitudes de IA a la vez. Inténtalo de nuevo en un momento.");
 defineText("ai.timeout",
     "Falha ao processar com IA (tempo esgotado).",
     "AI processing failed (timed out).",
@@ -53,23 +57,14 @@ defineText("translate.unexpected",
     "Falló la traducción (error inesperado).");
 
 String reactorLanguage() {
-    Object stored = tasker.getJavaVariable("reactorSystemLanguage");
-    if (stored == null || stored == void) return "en";
-    String[] parts = ((String) stored).trim().toLowerCase().split("[-_]");
-    String code = parts.length > 0 ? parts[0] : "";
-    if (code.equals("pt") || code.equals("es")) return code;
-    return "en";
+    String chosen = settingsOf(config).optString("language", "");
+    String code = (chosen.length() > 0 ? chosen : Locale.getDefault().getLanguage()).toLowerCase();
+    return code.equals("pt") || code.equals("es") ? code : "en";
 }
 
-String reactorText(String lang, String key, String[] args) {
+String reactorText(String key, String detail) {
     String[] variants = (String[]) REACTOR_TEXTS.get(key);
-    if (variants == null) return key;
-    int index = 1;
-    if (lang.equals("pt")) index = 0;
-    else if (lang.equals("es")) index = 2;
-    String text = variants[index];
-    for (int i = 0; i < args.length; i++) {
-        text = text.replace("{" + i + "}", args[i]);
-    }
-    return text;
+    String language = reactorLanguage();
+    String text = variants[language.equals("pt") ? 0 : language.equals("es") ? 2 : 1];
+    return detail != null ? text.replace("{0}", detail) : text;
 }

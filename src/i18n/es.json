@@ -1,6 +1,6 @@
 {
   "app": {
-    "title": "REACTOR",
+    "title": "Reactor",
     "tagline": "Reacciona a eventos de Android en tiempo real."
   },
   "nav": {
@@ -10,41 +10,22 @@
     "settings": "Ajustes"
   },
   "monitor": {
-    "title": "Monitor de Reactor",
     "active": "Reaccionando a eventos en tiempo real.",
-    "inactive": "No se está observando ningún evento."
+    "inactive": "No se está observando ningún evento.",
+    "noAccessibility": "Activa la accesibilidad de Tasker."
   },
   "dashboard": {
-    "title": "Panel",
-    "subtitle": "Resumen de tus automatizaciones y del estado del monitor.",
     "stats": {
-      "rules": "Reglas",
       "rulesLabel": "Reglas activas",
-      "providers": "Providers",
-      "providersLabel": "Fuentes de eventos activas",
-      "executions": "Ejecuciones",
-      "executionsLabel": "Reglas ejecutadas",
-      "uptime": "Tiempo de actividad",
-      "uptimeLabel": "Desde que se inició el monitor"
+      "providersLabel": "Providers activos",
+      "executionsLabel": "Ejecuciones"
     },
     "flow": {
       "title": "Flujo de ejecución",
-      "provider": {
-        "title": "Provider",
-        "desc": "Teclado, apps, notificaciones, portapapeles y más"
-      },
-      "event": {
-        "title": "Evento",
-        "desc": "Texto escrito, app abierta, notificación y más"
-      },
-      "conditions": {
-        "title": "Condiciones",
-        "desc": "Contiene, termina con, regex y más"
-      },
-      "actions": {
-        "title": "Acciones",
-        "desc": "Sustituye texto, abre app, ejecuta tarea, IA y más"
-      }
+      "provider": "Provider",
+      "event": "Evento",
+      "conditions": "Condiciones",
+      "actions": "Acciones"
     },
     "steps": {
       "title": "Cómo empezar",
@@ -60,13 +41,18 @@
         "title": "Activa el monitor",
         "desc": "Con el monitor activo tus reglas reaccionan al instante."
       }
-    }
+    },
+    "core": {
+      "on": "Activo",
+      "off": "Detenido",
+      "busy": "Espera"
+    },
+    "lastRun": "Última regla ejecutada"
   },
   "rules": {
     "title": "Reglas",
-    "subtitle": "Evento, condiciones y acciones — todo en un solo lugar.",
-    "addButton": "Nueva Regla",
-    "searchPlaceholder": "Buscar reglas…",
+    "addButton": "Nueva regla",
+    "searchPlaceholder": "Buscar reglas",
     "count": "{{count}} regla",
     "count_plural": "{{count}} reglas",
     "duplicateSuffix": " (copia)",
@@ -78,7 +64,8 @@
       "all": "Todas",
       "active": "Activas",
       "inactive": "Inactivas",
-      "clear": "Limpiar filtros"
+      "clear": "Limpiar filtros",
+      "title": "Filtros"
     },
     "view": {
       "list": "Lista",
@@ -86,24 +73,20 @@
       "compact": "Compacta"
     },
     "empty": {
-      "none": "Aún no hay reglas creadas.",
+      "none": "Aún no hay reglas. Toca Nueva regla para crear la primera.",
       "search": "No se encontraron reglas para esta búsqueda.",
       "filters": "No se encontraron reglas para los filtros aplicados.",
       "searchAndFilters": "No se encontraron reglas para esta búsqueda y los filtros aplicados."
     },
     "flow": {
-      "condition": "condición",
-      "condition_plural": "condiciones",
-      "action": "acción",
-      "action_plural": "acciones"
+      "condition": "{{n}} condición",
+      "condition_plural": "{{n}} condiciones",
+      "action": "{{n}} acción",
+      "action_plural": "{{n}} acciones"
     },
     "detail": {
-      "conditionsTitle": "Condiciones ({{count}})",
-      "actionsTitle": "Acciones ({{count}})",
-      "noConditions": "Sin condiciones — siempre se ejecuta.",
+      "noConditions": "Sin condiciones: siempre se ejecuta.",
       "noActions": "Ninguna acción.",
-      "activate": "Activar regla",
-      "deactivate": "Desactivar regla",
       "edit": "Editar",
       "duplicate": "Duplicar",
       "delete": "Eliminar",
@@ -131,7 +114,6 @@
     "activeCount": "{{active}} de {{total}} activo",
     "activeCount_plural": "{{active}} de {{total}} activos",
     "live": "monitoreando",
-    "empty": "No hay providers disponibles.",
     "toast": {
       "enabled": "{{name}} habilitado",
       "disabled": "{{name}} deshabilitado",
@@ -225,13 +207,11 @@
     "pt": "Portugués"
   },
   "ruleDialog": {
-    "titleNew": "Nueva Regla",
-    "titleEdit": "Editar Regla",
-    "subtitle": "Evento, condiciones y acciones de la regla",
+    "titleNew": "Nueva regla",
+    "titleEdit": "Editar regla",
     "cancel": "Cancelar",
     "save": "Guardar",
     "sections": {
-      "info": "Información",
       "event": "Evento",
       "conditions": "Condiciones",
       "actions": "Acciones"
@@ -244,7 +224,6 @@
       "variable": "Variable",
       "operator": "Operador",
       "value": "Valor",
-      "valuePlaceholder": "valor",
       "text": "Texto",
       "task": "Tarea",
       "taskPlaceholder": "Nombre de la task en Tasker",
@@ -267,16 +246,15 @@
     "moveUp": "Mover arriba",
     "moveDown": "Mover abajo",
     "close": "Cerrar",
-    "noConditions": "Ninguna condición — la regla siempre se ejecutará.",
-    "noActions": "Ninguna acción — agrega al menos una para que la regla tenga efecto.",
+    "noConditions": "Ninguna condición. La regla siempre se ejecutará.",
+    "noActions": "Ninguna acción. Agrega al menos una para que la regla tenga efecto.",
     "conditionN": "Condición {{n}}",
     "hint": {
       "textReplacer": "Usa {trigger} para insertar el texto del gatillo reconocido. El texto escrito antes del gatillo (input) se mantiene automáticamente antes del texto de sustitución.",
       "outputReplace": "El resultado sustituye todo el campo escrito.",
       "outputExposeAi": "El resultado queda disponible para la siguiente acción de la regla mediante {ai_result}.",
       "outputExposeTranslate": "El resultado queda disponible para la siguiente acción de la regla mediante {translate_result}.",
-      "geminiMissing": "No se configuró la clave de API de Gemini — esta acción fallará cuando se dispare. Configúrala en Ajustes > IA · Gemini.",
-      "noVariables": "No hay variables disponibles"
+      "geminiMissing": "Clave de API de Gemini no configurada. Esta acción fallará hasta que agregues una en Ajustes > IA de Gemini."
     },
     "outputMode": {
       "replaceField": "Sustituir campo",
@@ -288,16 +266,16 @@
       "triggerRequired": "Ingresa el texto del gatillo (condición del campo 'input' con el operador 'Termina con')",
       "actionsRemoved": "{{count}} acción eliminada por no ser compatible con este evento",
       "actionsRemoved_plural": "{{count}} acciones eliminadas por no ser compatibles con este evento"
-    }
+    },
+    "saving": "Guardando"
   },
   "settings": {
     "title": "Ajustes",
-    "subtitle": "Preferencias, IA, respaldo e información de la app.",
     "sections": {
       "general": "General",
-      "ai": "IA · Gemini",
-      "backup": "Respaldo",
-      "logging": "Registro y logs",
+      "ai": "IA de Gemini",
+      "backup": "Copia de los ajustes",
+      "logging": "Registro",
       "about": "Acerca de"
     },
     "theme": {
@@ -316,9 +294,9 @@
       "configure": "Configurar IA",
       "apiKeyMissingWarning": "Sin una clave de API disponible, cualquier regla con la acción \"Procesar con IA\" fallará cuando se dispare.",
       "dialog": {
-        "title": "IA · Gemini",
+        "title": "IA de Gemini",
         "subtitle": "Modelo y claves de API",
-        "keysHint": "Las claves se guardan solo en este dispositivo. Cuando una clave supera su cuota o falla, Reactor pasa automáticamente a la siguiente de la lista, de arriba hacia abajo.",
+        "keysHint": "Las claves se cifran en el archivo de Reactor y en las copias. Cuando una agota la cuota o falla, la siguiente de la lista ocupa su lugar.",
         "keyNamePlaceholder": "Clave {{n}}",
         "addKey": "Agregar clave",
         "testKeys": "Probar claves",
@@ -326,14 +304,8 @@
         "emptyKeys": "No hay claves registradas. Agrega al menos una para usar la IA.",
         "show": "Mostrar clave",
         "hide": "Ocultar clave",
-        "enabled": "Clave activa",
-        "moveUp": "Mover hacia arriba",
-        "moveDown": "Mover hacia abajo",
         "remove": "Eliminar clave",
-        "cancel": "Cancelar",
-        "save": "Guardar",
-        "close": "Cerrar",
-        "thinking": "Razonamiento (thinking)",
+        "thinking": "Razonamiento",
         "thinkingHint": "Cuando está desactivado, Reactor le pide a Gemini el nivel de razonamiento más bajo posible: respuestas más rápidas y baratas. Algunos modelos no se pueden apagar por completo y usan el nivel mínimo que aceptan."
       },
       "status": {
@@ -361,13 +333,13 @@
         "duplicateKey": "Hay claves duplicadas en la lista",
         "nothingToTest": "Agrega al menos una clave activa para probar"
       },
-      "thinking": "Thinking",
+      "thinking": "Razonamiento",
       "thinkingOn": "Activado",
       "thinkingOff": "Desactivado"
     },
     "backup": {
-      "export": "Exportar configuración",
-      "import": "Importar configuración"
+      "export": "Exportar",
+      "import": "Importar"
     },
     "logging": {
       "label": "Generar logs",
@@ -380,19 +352,37 @@
     "toast": {
       "saved": "Preferencias guardadas",
       "imported": "Configuración importada",
-      "invalidFile": "Archivo de configuración no válido",
-      "exported": "Configuración exportada"
+      "invalidFile": "Archivo de configuración no válido"
     }
   },
   "system": {
     "monitorStarted": "Monitor iniciado",
     "monitorStopped": "Monitor detenido",
-    "configSaved": "Configuración guardada",
     "exportedTo": "Exportado a Download/{{fileName}}",
     "exportFailed": "Error al exportar: {{error}}",
     "dispatchFailed": "Error al despachar la tarea: {{error}}",
     "missingPayload": "Falta el payload en la respuesta.",
     "timeout": "Tiempo de espera agotado para la respuesta de la tarea ({{ms}}ms).",
-    "unknownAction": "Acción desconocida: {{action}}"
+    "notLoaded": "La configuración aún no se ha cargado desde Tasker.",
+    "errors": {
+      "accessibility_off": "Activa la accesibilidad de Tasker para usar el monitor.",
+      "no_config": "La configuración aún no se ha creado en Tasker.",
+      "start_failed": "El monitor no se inició. {{detail}}",
+      "corrupted_config": "El archivo reactor.json está dañado. Pon una copia en su lugar o borra el archivo para empezar de nuevo.",
+      "unknown_action": "Los scripts de Tasker están desactualizados. Copia de nuevo la carpeta tasker/scripts."
+    },
+    "loading": "Conectando con Tasker",
+    "loadFailed": "No se pudo cargar",
+    "retry": "Intentar de nuevo"
+  },
+  "format": {
+    "thousands": "."
+  },
+  "time": {
+    "now": "ahora",
+    "minute": "hace {{n}} min",
+    "hour": "hace {{n}} h",
+    "day": "hace {{n}} día",
+    "day_plural": "hace {{n}} días"
   }
 }

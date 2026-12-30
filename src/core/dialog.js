@@ -1,47 +1,89 @@
 import DOM from "../lib/dom.js";
+import EventBus from "./event-bus.js";
 import Icons from "./icons.js";
-import Scrollbar from "./scrollbar.js";
 import I18n from "./i18n.js";
+import Motion from "./motion.js";
+import Scrollbar from "./scrollbar.js";
 
 let root = null;
-let keyHandler = null;
-let closeCallbacks = [];
+let current = null;
 
 function init() {
   root = DOM.qs("#dialog-root");
 }
 
-function getRoot() {
-  return root;
+function announce() {
+  EventBus.emit("dialog:changed", { isOpen: !!current });
 }
 
-function onCloseOnce(fn) {
-  closeCallbacks.push(fn);
+function onKeydown(event) {
+  if (event.key === "Escape") close();
+}
+
+function createShell({ kind = "sheet", title, subtitle = "", icon = "" }) {
+  const overlay = DOM.el("div", `dialog-overlay ${kind}`);
+  const scrim = DOM.el("div", "dialog-scrim");
+  const dialog = DOM.el("div", "dialog");
+  const head = DOM.el("header", "dialog-head");
+  const headIcon = DOM.el("span", "tile");
+  const headText = DOM.el("div", "dialog-head-text");
+  const titleEl = DOM.el("strong", null, title);
+  const subtitleEl = DOM.el("span", null, subtitle);
+  const body = DOM.el("div", "dialog-body");
+  const foot = DOM.el("footer", "dialog-foot");
+
+  headText.append(titleEl, subtitleEl);
+  if (icon) {
+    Icons.set(headIcon, icon);
+    head.appendChild(headIcon);
+  }
+  head.appendChild(headText);
+
+  const closeBtn = Icons.button("icon-btn", "close", I18n.t("ruleDialog.close"));
+  closeBtn.addEventListener("click", close);
+  if (kind !== "confirm") head.appendChild(closeBtn);
+
+  dialog.append(head, body, foot);
+  overlay.append(scrim, dialog);
+  scrim.addEventListener("click", close);
+  return { kind, overlay, scrim, dialog, headIcon, subtitleEl, closeBtn, body, foot };
+}
+
+function createButton(variant, label, onClick) {
+  const btn = DOM.el("button", `btn btn-${variant}`, label);
+  btn.type = "button";
+  btn.addEventListener("click", onClick);
+  return btn;
+}
+
+function open(shell, { origin = null, onClose = null } = {}) {
+  close();
+  current = { shell, origin, onClose };
+  root.appendChild(shell.overlay);
+  document.addEventListener("keydown", onKeydown);
+  origin?.classList.add("expanded");
+  Motion.dialogIn(shell, origin).then(() => {
+    if (current && current.shell === shell) Scrollbar.attachDialogScrollbar(shell.body);
+    announce();
+  });
 }
 
 function close() {
+  if (!current) return;
+  const { shell, origin, onClose } = current;
+  current = null;
+  document.removeEventListener("keydown", onKeydown);
   Scrollbar.teardownDialogScrollbar();
-  root.innerHTML = "";
-  const callbacks = closeCallbacks;
-  closeCallbacks = [];
-  callbacks.forEach(fn => fn());
-  if (keyHandler) {
-    document.removeEventListener("keydown", keyHandler);
-    keyHandler = null;
-  }
-}
-
-function open(node) {
-  close();
-  root.appendChild(node);
-  keyHandler = event => {
-    if (event.key === "Escape") close();
-  };
-  document.addEventListener("keydown", keyHandler);
+  shell.overlay.classList.add("leaving");
+  if (onClose) onClose();
+  Motion.dialogOut(shell, origin, () => origin?.classList.remove("expanded")).then(() => {
+    shell.overlay.remove();
+    announce();
+  });
 }
 
 function showConfirm({
-  icon,
+  icon = "alert",
   title,
   text,
   cancelLabel = I18n.t("ruleDialog.cancel"),
@@ -49,36 +91,16 @@ function showConfirm({
   confirmVariant = "accent",
   onConfirm
 }) {
-  const overlay = DOM.el("div", "dialog-overlay");
-  const dialogEl = DOM.el("div", "dialog confirm-dialog");
-
-  const iconWrap = DOM.el("div", "confirm-icon");
-  iconWrap.innerHTML = Icons.getSvg(icon || "alert");
-  dialogEl.appendChild(iconWrap);
-
-  dialogEl.appendChild(DOM.el("h3", "confirm-title", title));
-  dialogEl.appendChild(DOM.el("p", "confirm-text", text));
-
-  const foot = DOM.el("footer", "dialog-foot");
-  const cancelBtn = DOM.el("button", "btn btn-ghost", cancelLabel);
-  cancelBtn.type = "button";
-  cancelBtn.addEventListener("click", close);
-  const confirmBtn = DOM.el("button", `btn btn-${confirmVariant}`, confirmLabel);
-  confirmBtn.type = "button";
-  confirmBtn.addEventListener("click", () => {
-    close();
-    onConfirm();
-  });
-  foot.appendChild(cancelBtn);
-  foot.appendChild(confirmBtn);
-  dialogEl.appendChild(foot);
-
-  overlay.appendChild(dialogEl);
-  overlay.addEventListener("click", event => {
-    if (event.target === overlay) close();
-  });
-
-  open(overlay);
+  const shell = createShell({ kind: "confirm", title, subtitle: text, icon });
+  shell.headIcon.classList.add(confirmVariant);
+  shell.foot.append(
+    createButton("quiet", cancelLabel, close),
+    createButton(confirmVariant, confirmLabel, () => {
+      close();
+      onConfirm();
+    })
+  );
+  open(shell);
 }
 
-export default { init, getRoot, open, close, onCloseOnce, showConfirm };
+export default { init, createShell, createButton, open, close, showConfirm };

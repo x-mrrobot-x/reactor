@@ -1,0 +1,89 @@
+import org.json.JSONObject;
+
+source(workDir + "/core/config_store.bsh");
+source(workDir + "/core/gemini_keys.bsh");
+source(workDir + "/core/logger.bsh");
+source(workDir + "/core/clipboard_profile.bsh");
+
+long BOOT_WAIT_MS = 60000;
+int BOOT_NOTIFICATION_ID = 990002;
+boolean isBoot = callId == null || callId.length() == 0;
+
+boolean waitForAccessibility(long timeoutMs) {
+    long deadline = System.currentTimeMillis() + timeoutMs;
+    while (tasker.getAccessibilityService() == null) {
+        if (System.currentTimeMillis() >= deadline) return false;
+        Thread.sleep(1000);
+    }
+    return true;
+}
+
+JSONObject startFailure(String code, String message) {
+    if (isBoot) {
+        source(workDir + "/engine/ui_feedback.bsh");
+        showNotification(BOOT_NOTIFICATION_ID, "Reactor", "O monitor não ligou. " + message);
+    }
+    return failure(code, message);
+}
+
+void releaseReactor() {
+    Object reactor = storedReactor();
+    if (reactor == null) return;
+    try {
+        reactor.remove();
+    } catch (Throwable error) {
+        tasker.log("Reactor: falha ao encerrar o monitor: " + describeError(error));
+    }
+    tasker.setJavaVariable("reactorInstance", null);
+}
+
+JSONObject startMonitor() {
+    if (!waitForAccessibility(isBoot ? BOOT_WAIT_MS : 0)) {
+        return startFailure("accessibility_off", "A acessibilidade do Tasker está desligada.");
+    }
+
+    synchronized (LIFECYCLE_LOCK) {
+        if (activeReactor() != null) return monitorStatus();
+        releaseReactor();
+
+        source(workDir + "/engine/reactor.bsh");
+        Object reactor = null;
+        synchronized (CONFIG_LOCK) {
+            JSONObject config = readConfig();
+            if (config != null) {
+                reactor = Reactor(config);
+                tasker.setJavaVariable("reactorInstance", reactor);
+            }
+        }
+        if (reactor == null) {
+            return startFailure("no_config", "Abra o painel do Reactor uma vez para criar a configuração.");
+        }
+        try {
+            reactor.start();
+        } catch (Throwable error) {
+            releaseReactor();
+            return startFailure("start_failed", describeError(error));
+        }
+        syncClipboardProfile(isProviderOn(reactor.config, "clipboard"));
+        return monitorStatus();
+    }
+}
+
+JSONObject stopMonitor() {
+    synchronized (LIFECYCLE_LOCK) {
+        releaseReactor();
+        syncClipboardProfile(false);
+        return monitorStatus();
+    }
+}
+
+void replaceLegacyMonitor() {
+    synchronized (LIFECYCLE_LOCK) {
+        if (!hasLegacyMonitor()) return;
+        releaseReactor();
+        tasker.setJavaVariable("reactorConfig", null);
+        tasker.setJavaVariable("reactorLock", null);
+        tasker.setJavaVariable("reactorSystemLanguage", null);
+    }
+    startMonitor();
+}

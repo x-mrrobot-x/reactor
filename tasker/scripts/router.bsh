@@ -1,0 +1,19 @@
+import java.io.File;
+
+source(workDir + "/core/runtime.bsh");
+
+String script = workDir + "/actions/" + action + ".bsh";
+if (action == null || !action.matches("[a-z_]+") || !new File(script).exists()) {
+    return failure("unknown_action", "Ação desconhecida: " + action);
+}
+
+try {
+    if (hasLegacyMonitor()) {
+        source(workDir + "/core/lifecycle.bsh");
+        replaceLegacyMonitor();
+    }
+    return source(script);
+} catch (Throwable error) {
+    String detail = describeError(error);
+    return failure(detail.equals(CORRUPTED_CONFIG) ? CORRUPTED_CONFIG : "action_failed", detail);
+}

@@ -13,14 +13,42 @@ function el(tag, className, text) {
   return node;
 }
 
-function populateSelectOptions(select, options) {
-  select.innerHTML = "";
-  options.forEach(([value, text]) => {
-    const option = document.createElement("option");
-    option.value = value;
-    option.textContent = text;
-    select.appendChild(option);
-  });
+function setText(node, text) {
+  if (node.textContent !== text) node.textContent = text;
 }
 
-export default { qs, qsa, el, populateSelectOptions };
+function rem(px) {
+  return `${px / 10}rem`;
+}
+
+function populateSelectOptions(select, options) {
+  select.replaceChildren(
+    ...options.map(([value, text]) => {
+      const option = el("option", null, text);
+      option.value = value;
+      return option;
+    })
+  );
+}
+
+function sync(container, nodes) {
+  let cursor = container.firstElementChild;
+  nodes.forEach(node => {
+    if (node === cursor) cursor = cursor.nextElementSibling;
+    else container.insertBefore(node, cursor);
+  });
+  while (cursor) {
+    const next = cursor.nextElementSibling;
+    cursor.remove();
+    cursor = next;
+  }
+}
+
+function switchInput(checked) {
+  const input = el("input", "switch");
+  input.type = "checkbox";
+  input.checked = checked;
+  return input;
+}
+
+export default { qs, qsa, el, setText, rem, populateSelectOptions, sync, switchInput };

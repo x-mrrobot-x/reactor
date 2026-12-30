@@ -1,0 +1,51 @@
+import java.util.Iterator;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+source(workDir + "/core/key_cipher.bsh");
+
+JSONObject geminiOf(JSONObject config) {
+    JSONObject gemini = settingsOf(config).optJSONObject("gemini");
+    return gemini != null ? gemini : new JSONObject();
+}
+
+JSONArray keysOf(JSONObject gemini) {
+    JSONArray keys = gemini.optJSONArray("keys");
+    return keys != null ? keys : new JSONArray();
+}
+
+JSONObject shallowCopy(JSONObject original) {
+    JSONObject copy = new JSONObject();
+    Iterator names = original.keys();
+    while (names.hasNext()) {
+        String name = (String) names.next();
+        copy.put(name, original.get(name));
+    }
+    return copy;
+}
+
+JSONObject withOpenKeys(JSONObject config) {
+    JSONArray opened = new JSONArray();
+    JSONArray keys = keysOf(geminiOf(config));
+    for (int i = 0; i < keys.length(); i++) {
+        JSONObject key = shallowCopy(keys.getJSONObject(i));
+        key.put("key", openKey(key.optString("key", "")));
+        opened.put(key);
+    }
+    JSONObject gemini = shallowCopy(geminiOf(config));
+    gemini.put("keys", opened);
+    JSONObject settings = shallowCopy(settingsOf(config));
+    settings.put("gemini", gemini);
+    JSONObject copy = shallowCopy(config);
+    copy.put("settings", settings);
+    return copy;
+}
+
+JSONObject keyRuntime(JSONObject config) {
+    JSONObject gemini = geminiOf(config);
+    JSONObject states = gemini.optJSONObject("keyStates");
+    JSONObject runtime = new JSONObject();
+    runtime.put("keyStates", states != null ? states : new JSONObject());
+    runtime.put("activeKeyId", gemini.optString("activeKeyId", ""));
+    return runtime;
+}

@@ -1,0 +1,110 @@
+import java.net.SocketTimeoutException;
+import okhttp3.MediaType;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+String GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/";
+MediaType JSON_MEDIA = MediaType.parse("application/json; charset=utf-8");
+
+JSONObject textContent(String text) {
+    JSONObject part = new JSONObject();
+    part.put("text", text);
+    JSONObject content = new JSONObject();
+    content.put("parts", new JSONArray().put(part));
+    return content;
+}
+
+boolean needsLowThinking(String model) {
+    return model.equals("gemini-4-argon") || model.equals("gemini-3.8-flash")
+        || model.equals("gemini-3.1-pro-preview") || model.equals("gemini-3-pro-preview");
+}
+
+JSONObject reducedThinking(String model) {
+    String name = model.toLowerCase();
+    JSONObject thinking = new JSONObject();
+    if (name.startsWith("gemini-2.5")) {
+        thinking.put("thinkingBudget", name.startsWith("gemini-2.5-pro") ? 128 : 0);
+    } else if (name.startsWith("gemini-3") || name.startsWith("gemini-4")) {
+        thinking.put("thinkingLevel", needsLowThinking(name) ? "low" : "minimal");
+    } else {
+        return null;
+    }
+    JSONObject generation = new JSONObject();
+    generation.put("thinkingConfig", thinking);
+    return generation;
+}
+
+String buildRequest(String text, String instructions, JSONObject generation) {
+    JSONObject body = new JSONObject();
+    if (instructions.length() > 0) body.put("systemInstruction", textContent(instructions));
+    body.put("contents", new JSONArray().put(textContent(text)));
+    if (generation != null) body.put("generationConfig", generation);
+    return body.toString();
+}
+
+Object Reply() {
+    int status = 0;
+    String body = "";
+    String retryAfter = null;
+    String cause = null;
+    return this;
+}
+
+Object sendToGemini(String secret, String model, String body) {
+    Object reply = Reply();
+    try {
+        Request request = new Request.Builder()
+            .url(GEMINI_URL + model + ":generateContent")
+            .header("x-goog-api-key", secret)
+            .post(RequestBody.create(JSON_MEDIA, body))
+            .build();
+        Response response = httpClient.newCall(request).execute();
+        try {
+            reply.status = response.code();
+            reply.body = response.body().string();
+            reply.retryAfter = response.header("Retry-After");
+        } finally {
+            response.close();
+        }
+    } catch (SocketTimeoutException timeout) {
+        reply.cause = "timeout";
+    } catch (java.io.IOException offline) {
+        reply.cause = "network";
+    }
+    return reply;
+}
+
+Object readAnswer(String body) {
+    JSONObject root;
+    try {
+        root = new JSONObject(body);
+    } catch (Exception invalid) {
+        logError("o Gemini devolveu uma resposta inválida: " + describeError(invalid));
+        return Outcome(null, reactorText("ai.invalidResponse", null));
+    }
+
+    JSONObject feedback = root.optJSONObject("promptFeedback");
+    String blocked = feedback != null ? feedback.optString("blockReason", "") : "";
+    if (blocked.length() > 0) return Outcome(null, reactorText("ai.blocked", blocked));
+
+    JSONArray candidates = root.optJSONArray("candidates");
+    JSONObject candidate = candidates != null ? candidates.optJSONObject(0) : null;
+    JSONObject content = candidate != null ? candidate.optJSONObject("content") : null;
+    JSONArray parts = content != null ? content.optJSONArray("parts") : null;
+
+    StringBuilder text = new StringBuilder();
+    int total = parts != null ? parts.length() : 0;
+    for (int i = 0; i < total; i++) {
+        JSONObject part = parts.optJSONObject(i);
+        if (part != null && !part.optBoolean("thought", false)) text.append(part.optString("text", ""));
+    }
+    String answer = text.toString().trim();
+    if (answer.length() > 0) return Outcome(answer, null);
+
+    String finish = candidate != null ? candidate.optString("finishReason", "") : "";
+    if (finish.length() == 0 || finish.equals("STOP")) return Outcome(null, reactorText("ai.empty", null));
+    return Outcome(null, reactorText("ai.blocked", finish));
+}

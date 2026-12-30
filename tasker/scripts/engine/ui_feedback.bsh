@@ -1,66 +1,82 @@
-import android.view.accessibility.AccessibilityNodeInfo;
-import android.os.Bundle;
-import android.os.Build;
-import android.os.Vibrator;
-import android.os.VibrationEffect;
-import android.content.Intent;
-import android.content.Context;
 import android.app.Notification;
+import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import java.util.HashMap;
+import java.util.LinkedList;
 
-boolean setFieldTextAndMark(AccessibilityNodeInfo node, String text) {
-    if (node == null) return false;
-    Bundle args = new Bundle();
-    args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
-    node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
-    lastFieldWriteTs = System.currentTimeMillis();
-    return true;
-}
+String NOTIFICATION_CHANNEL = "reactor_channel";
+int OWN_NOTIFICATIONS_LIMIT = 8;
 
-boolean launchExternalIntent(Intent intent, AccessibilityNodeInfo node) {
-    boolean cleared = setFieldTextAndMark(node, "");
-    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-    context.startActivity(intent);
-    return cleared;
-}
+boolean hasChannel = false;
+HashMap appNames = new HashMap();
+LinkedList ownNotifications = new LinkedList();
 
-void vibrateTriggerDetected() {
-    Vibrator vib = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
-    if (vib == null || !vib.hasVibrator()) return;
-    if (Build.VERSION.SDK_INT >= 26) {
-        vib.vibrate(VibrationEffect.createOneShot(15, VibrationEffect.DEFAULT_AMPLITUDE));
-    } else {
-        vib.vibrate(15);
+void fillAppName(HashMap vars) {
+    if (vars.containsKey("app_name")) return;
+    String pkg = textOf(vars, "app_package");
+    if (!appNames.containsKey(pkg)) {
+        String name = pkg;
+        try {
+            PackageManager manager = context.getPackageManager();
+            name = manager.getApplicationLabel(manager.getApplicationInfo(pkg, 0)).toString();
+        } catch (Exception unknown) {
+            name = pkg;
+        }
+        appNames.put(pkg, name);
     }
+    vars.put("app_name", appNames.get(pkg));
 }
 
-void showLoadingIndicator(AccessibilityNodeInfo node, String textBeforeTrigger) {
-    setFieldTextAndMark(node, textBeforeTrigger + "\u23F3");
+void vibrate(long[] pattern) {
+    Vibrator vibrator = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
+    if (vibrator == null || !vibrator.hasVibrator()) return;
+    if (Build.VERSION.SDK_INT >= 26) vibrator.vibrate(VibrationEffect.createWaveform(pattern, -1));
+    else vibrator.vibrate(pattern, -1);
 }
 
-void clearLoadingIndicator(AccessibilityNodeInfo node) {
-    setFieldTextAndMark(node, "");
+void vibrateTrigger() {
+    vibrate(new long[]{0, 15});
 }
 
 void vibrateError() {
-    Vibrator vib = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
-    if (vib == null || !vib.hasVibrator()) return;
-    long[] pattern = new long[]{0, 40, 80, 40};
-    if (Build.VERSION.SDK_INT >= 26) {
-        vib.vibrate(VibrationEffect.createWaveform(pattern, -1));
-    } else {
-        vib.vibrate(pattern, -1);
+    vibrate(new long[]{0, 40, 80, 40});
+}
+
+String notificationSignature(String title, String body) {
+    return title + "\n" + body;
+}
+
+boolean isOwnNotification(String title, String body) {
+    synchronized (ownNotifications) {
+        return ownNotifications.contains(notificationSignature(title, body));
     }
 }
 
-void showSystemNotification(int id, String title, String body) {
-    NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-    String channelId = "reactor_channel";
-    Notification.Builder nb = new Notification.Builder(context);
-    nb.setContentTitle(title);
-    nb.setContentText(body);
-    nb.setSmallIcon(android.R.drawable.ic_dialog_info);
-    nb.setOnlyAlertOnce(true);
-    if (Build.VERSION.SDK_INT >= 26) nb.setChannelId(channelId);
-    nm.notify(id, nb.build());
+void showNotification(int id, String title, String body) {
+    NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+    Notification.Builder builder = new Notification.Builder(context);
+    if (Build.VERSION.SDK_INT >= 26) {
+        if (!hasChannel) {
+            manager.createNotificationChannel(
+                new NotificationChannel(NOTIFICATION_CHANNEL, "Reactor", NotificationManager.IMPORTANCE_DEFAULT)
+            );
+            hasChannel = true;
+        }
+        builder.setChannelId(NOTIFICATION_CHANNEL);
+    }
+    builder.setContentTitle(title);
+    builder.setContentText(body);
+    builder.setSmallIcon(android.R.drawable.ic_dialog_info);
+    builder.setOnlyAlertOnce(true);
+
+    synchronized (ownNotifications) {
+        ownNotifications.addLast(notificationSignature(title, body));
+        if (ownNotifications.size() > OWN_NOTIFICATIONS_LIMIT) ownNotifications.removeFirst();
+    }
+    manager.notify(id, builder.build());
 }
