@@ -349,10 +349,19 @@ const LANG_OPTIONS = [
   ["pt", "Português"]
 ];
 
+const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
+
 const GEMINI_MODEL_OPTIONS = [
-  ["gemini-2.5-flash", "Gemini 2.5 Flash"],
+  ["gemini-4-argon", "Gemini 4 Argon"],
+  ["gemini-3.8-flash", "Gemini 3.8 Flash"],
+  ["gemini-3.6-flash", "Gemini 3.6 Flash"],
+  ["gemini-3.5-flash-lite", "Gemini 3.5 Flash-Lite"],
+  ["gemini-3.1-pro-preview", "Gemini 3.1 Pro (preview)"],
+  ["gemini-3.1-flash-lite", "Gemini 3.1 Flash-Lite"],
+  ["gemini-3-flash-preview", "Gemini 3 Flash (preview)"],
   ["gemini-2.5-pro", "Gemini 2.5 Pro"],
-  ["gemini-2.0-flash", "Gemini 2.0 Flash"]
+  ["gemini-2.5-flash", "Gemini 2.5 Flash"],
+  ["gemini-2.5-flash-lite", "Gemini 2.5 Flash-Lite"]
 ];
 
 export default {
@@ -363,6 +372,7 @@ export default {
   SEARCH_ENGINES,
   LANG_OPTIONS,
   GEMINI_MODEL_OPTIONS,
+  DEFAULT_GEMINI_MODEL,
   eventsOfProvider,
   eventDef,
   allowedOperatorsForEvent,

@@ -1,0 +1,577 @@
+import org.json.JSONObject;
+import org.json.JSONArray;
+import java.util.Calendar;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.TimeZone;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+long GEMINI_RETRY_BUFFER_MS = 1000;
+long GEMINI_MIN_COOLDOWN_MS = 5000;
+long GEMINI_DEFAULT_RATE_LIMIT_COOLDOWN_MS = 60000;
+long GEMINI_MAX_RATE_LIMIT_COOLDOWN_MS = 900000;
+long GEMINI_TRANSIENT_BASE_COOLDOWN_MS = 30000;
+long GEMINI_TRANSIENT_MAX_COOLDOWN_MS = 600000;
+long GEMINI_PRECONDITION_COOLDOWN_MS = 21600000;
+long GEMINI_QUOTA_RESET_BUFFER_MS = 60000;
+long GEMINI_TRANSIENT_RETRY_DELAY_MS = 1200;
+long GEMINI_TOTAL_BUDGET_MS = 45000;
+int GEMINI_ERROR_DETAIL_MAX_LENGTH = 160;
+
+Pattern GEMINI_DAILY_QUOTA_PATTERN = Pattern.compile("per_?day|per day|daily", Pattern.CASE_INSENSITIVE);
+Pattern GEMINI_INVALID_KEY_PATTERN = Pattern.compile("api[_ ]key[_ ](not[_ ]valid|invalid|expired)|api key not found", Pattern.CASE_INSENSITIVE);
+Pattern GEMINI_PRECONDITION_PATTERN = Pattern.compile("billing|not available in your country|location is not supported", Pattern.CASE_INSENSITIVE);
+Pattern GEMINI_RETRY_MESSAGE_PATTERN = Pattern.compile("retry in ([\\d.]+)\\s*s", Pattern.CASE_INSENSITIVE);
+
+JSONObject geminiSettingsOf(JSONObject cfgRoot) {
+    JSONObject settings = cfgRoot.optJSONObject("settings");
+    if (settings == null) {
+        settings = new JSONObject();
+        cfgRoot.put("settings", settings);
+    }
+    JSONObject gemini = settings.optJSONObject("gemini");
+    if (gemini == null) {
+        gemini = new JSONObject();
+        settings.put("gemini", gemini);
+    }
+    return gemini;
+}
+
+JSONObject geminiStatesOf(JSONObject gemini) {
+    JSONObject states = gemini.optJSONObject("keyStates");
+    if (states == null) {
+        states = new JSONObject();
+        gemini.put("keyStates", states);
+    }
+    return states;
+}
+
+String geminiActiveKeyId(JSONObject gemini) {
+    Object value = gemini.opt("activeKeyId");
+    return value instanceof String ? (String) value : "";
+}
+
+String maskGeminiKey(String secret) {
+    if (secret == null || secret.length() <= 8) return "••••";
+    return secret.substring(0, 4) + "…" + secret.substring(secret.length() - 4);
+}
+
+String truncateGemini(String text, int maxLength) {
+    String value = text == null ? "" : text.trim();
+    if (value.length() > maxLength) return value.substring(0, maxLength) + "…";
+    return value;
+}
+
+String geminiKeyStatus(JSONObject key, JSONObject states, long now) {
+    if (!key.optBoolean("enabled", true)) return "disabled";
+    JSONObject state = states.optJSONObject(key.optString("id", ""));
+    if (state != null) {
+        String status = state.optString("status", "");
+        if (status.equals("invalid")) return "invalid";
+        if (status.equals("cooldown") && state.optLong("until", 0) > now) return "cooldown";
+    }
+    return "ready";
+}
+
+int countGeminiEnabledKeys(JSONObject gemini) {
+    int count = 0;
+    JSONArray keys = gemini.optJSONArray("keys");
+    int total = keys != null ? keys.length() : 0;
+    for (int i = 0; i < total; i++) {
+        JSONObject key = keys.optJSONObject(i);
+        if (key == null) continue;
+        if (key.optBoolean("enabled", true) && key.optString("key", "").trim().length() > 0) count++;
+    }
+    return count;
+}
+
+HashMap pickGeminiKey(JSONObject gemini, HashSet skipped, long now) {
+    HashMap pick = new HashMap();
+    long retryAt = 0;
+    JSONArray keys = gemini.optJSONArray("keys");
+    JSONObject states = geminiStatesOf(gemini);
+    int total = keys != null ? keys.length() : 0;
+    for (int i = 0; i < total; i++) {
+        JSONObject key = keys.optJSONObject(i);
+        if (key == null) continue;
+        String id = key.optString("id", "");
+        String secret = key.optString("key", "").trim();
+        if (id.length() == 0 || secret.length() == 0 || skipped.contains(id)) continue;
+        String status = geminiKeyStatus(key, states, now);
+        if (status.equals("ready")) {
+            pick.put("id", id);
+            pick.put("secret", secret);
+            pick.put("label", key.optString("label", ""));
+            return pick;
+        }
+        if (status.equals("cooldown")) {
+            long until = states.getJSONObject(id).optLong("until", 0);
+            if (retryAt == 0 || until < retryAt) retryAt = until;
+        }
+    }
+    pick.put("retryAt", Long.valueOf(retryAt));
+    return pick;
+}
+
+long nextGeminiQuotaReset(long now) {
+    Calendar cal = Calendar.getInstance(TimeZone.getTimeZone("America/Los_Angeles"));
+    cal.setTimeInMillis(now);
+    cal.set(Calendar.HOUR_OF_DAY, 0);
+    cal.set(Calendar.MINUTE, 0);
+    cal.set(Calendar.SECOND, 0);
+    cal.set(Calendar.MILLISECOND, 0);
+    cal.add(Calendar.DAY_OF_MONTH, 1);
+    return cal.getTimeInMillis();
+}
+
+long parseGeminiDurationMs(String value) {
+    if (value == null) return 0;
+    String trimmed = value.trim();
+    if (!trimmed.endsWith("s")) return 0;
+    try {
+        return Math.round(Double.parseDouble(trimmed.substring(0, trimmed.length() - 1)) * 1000);
+    } catch (Exception parseError) {
+        return 0;
+    }
+}
+
+long parseGeminiRetryAfterMs(String value) {
+    if (value == null) return 0;
+    try {
+        return Math.max(0, Math.round(Double.parseDouble(value.trim()) * 1000));
+    } catch (Exception parseError) {
+        return 0;
+    }
+}
+
+HashMap parseGeminiError(String bodyText) {
+    HashMap error = new HashMap();
+    error.put("status", "");
+    error.put("message", "");
+    error.put("details", new JSONArray());
+    if (bodyText == null || bodyText.length() == 0) return error;
+    try {
+        JSONObject root = new JSONObject(bodyText);
+        JSONObject err = root.optJSONObject("error");
+        if (err != null) {
+            error.put("status", err.optString("status", ""));
+            error.put("message", err.optString("message", ""));
+            JSONArray details = err.optJSONArray("details");
+            if (details != null) error.put("details", details);
+        }
+    } catch (Exception parseError) {
+        tasker.log("Reactor IA: corpo de erro não é JSON.");
+    }
+    return error;
+}
+
+String geminiQuotaText(HashMap error) {
+    StringBuilder sb = new StringBuilder();
+    JSONArray details = (JSONArray) error.get("details");
+    for (int i = 0; i < details.length(); i++) {
+        JSONObject detail = details.optJSONObject(i);
+        if (detail == null || !detail.optString("@type", "").endsWith("QuotaFailure")) continue;
+        JSONArray violations = detail.optJSONArray("violations");
+        if (violations == null) continue;
+        for (int vi = 0; vi < violations.length(); vi++) {
+            JSONObject violation = violations.optJSONObject(vi);
+            if (violation == null) continue;
+            sb.append(violation.optString("quotaId", "")).append(" ");
+            sb.append(violation.optString("quotaMetric", "")).append(" ");
+        }
+    }
+    sb.append((String) error.get("message"));
+    return sb.toString();
+}
+
+String geminiErrorReasons(HashMap error) {
+    StringBuilder sb = new StringBuilder();
+    JSONArray details = (JSONArray) error.get("details");
+    for (int i = 0; i < details.length(); i++) {
+        JSONObject detail = details.optJSONObject(i);
+        if (detail == null || !detail.optString("@type", "").endsWith("ErrorInfo")) continue;
+        sb.append(detail.optString("reason", "")).append(" ");
+    }
+    return sb.toString();
+}
+
+long geminiRetryDelayMs(HashMap error, long headerMs) {
+    JSONArray details = (JSONArray) error.get("details");
+    for (int i = 0; i < details.length(); i++) {
+        JSONObject detail = details.optJSONObject(i);
+        if (detail == null || !detail.optString("@type", "").endsWith("RetryInfo")) continue;
+        long fromDetails = parseGeminiDurationMs(detail.optString("retryDelay", ""));
+        if (fromDetails > 0) return fromDetails;
+    }
+    if (headerMs > 0) return headerMs;
+    Matcher matcher = GEMINI_RETRY_MESSAGE_PATTERN.matcher((String) error.get("message"));
+    if (matcher.find()) {
+        try {
+            return Math.round(Double.parseDouble(matcher.group(1)) * 1000);
+        } catch (Exception parseError) {
+            return 0;
+        }
+    }
+    return 0;
+}
+
+HashMap geminiDecision(String reason, int status, String message) {
+    HashMap decision = new HashMap();
+    decision.put("rotate", Boolean.TRUE);
+    decision.put("transient", Boolean.FALSE);
+    decision.put("permanent", Boolean.FALSE);
+    decision.put("cooldownMs", Long.valueOf(0L));
+    decision.put("untilAt", Long.valueOf(0L));
+    decision.put("reason", reason);
+    decision.put("status", Integer.valueOf(status));
+    decision.put("message", message);
+    return decision;
+}
+
+HashMap classifyGeminiFailure(HashMap outcome, long now) {
+    String failure = (String) outcome.get("failure");
+    int status = outcome.containsKey("status") ? ((Integer) outcome.get("status")).intValue() : 0;
+    String bodyText = (String) outcome.get("body");
+    HashMap error = parseGeminiError(bodyText);
+    String errorStatus = (String) error.get("status");
+    String message = (String) error.get("message");
+    if (message.length() == 0) message = truncateGemini(bodyText, GEMINI_ERROR_DETAIL_MAX_LENGTH);
+    HashMap decision;
+
+    if ("timeout".equals(failure)) {
+        decision = geminiDecision("timeout", status, message);
+        decision.put("transient", Boolean.TRUE);
+        return decision;
+    }
+    if ("network".equals(failure)) {
+        decision = geminiDecision("network", status, message);
+        decision.put("transient", Boolean.TRUE);
+        return decision;
+    }
+
+    if (status == 429 || errorStatus.equals("RESOURCE_EXHAUSTED")) {
+        if (GEMINI_DAILY_QUOTA_PATTERN.matcher(geminiQuotaText(error)).find()) {
+            decision = geminiDecision("quota_daily", status, message);
+            decision.put("untilAt", Long.valueOf(nextGeminiQuotaReset(now) + GEMINI_QUOTA_RESET_BUFFER_MS));
+            return decision;
+        }
+        long delay = geminiRetryDelayMs(error, parseGeminiRetryAfterMs((String) outcome.get("retryAfter")));
+        long cooldown = GEMINI_DEFAULT_RATE_LIMIT_COOLDOWN_MS;
+        if (delay > 0) {
+            cooldown = Math.min(Math.max(delay + GEMINI_RETRY_BUFFER_MS, GEMINI_MIN_COOLDOWN_MS), GEMINI_MAX_RATE_LIMIT_COOLDOWN_MS);
+        }
+        decision = geminiDecision("rate_limit", status, message);
+        decision.put("cooldownMs", Long.valueOf(cooldown));
+        return decision;
+    }
+
+    String detailText = errorStatus + " " + message + " " + geminiErrorReasons(error);
+
+    if (status == 401 || status == 403
+        || errorStatus.equals("UNAUTHENTICATED") || errorStatus.equals("PERMISSION_DENIED")
+        || (status == 400 && GEMINI_INVALID_KEY_PATTERN.matcher(detailText).find())) {
+        decision = geminiDecision("invalid_key", status, message);
+        decision.put("permanent", Boolean.TRUE);
+        return decision;
+    }
+
+    if (errorStatus.equals("FAILED_PRECONDITION")
+        || (status == 400 && GEMINI_PRECONDITION_PATTERN.matcher(message).find())) {
+        decision = geminiDecision("precondition", status, message);
+        decision.put("cooldownMs", Long.valueOf(GEMINI_PRECONDITION_COOLDOWN_MS));
+        return decision;
+    }
+
+    if (status == 408 || status >= 500
+        || errorStatus.equals("INTERNAL") || errorStatus.equals("UNAVAILABLE") || errorStatus.equals("DEADLINE_EXCEEDED")) {
+        decision = geminiDecision("server_error", status, message);
+        decision.put("transient", Boolean.TRUE);
+        return decision;
+    }
+
+    decision = geminiDecision("client_error", status, message);
+    decision.put("rotate", Boolean.FALSE);
+    return decision;
+}
+
+long geminiTransientCooldownMs(int streak) {
+    long cooldown = GEMINI_TRANSIENT_BASE_COOLDOWN_MS;
+    for (int i = 1; i < streak && cooldown < GEMINI_TRANSIENT_MAX_COOLDOWN_MS; i++) {
+        cooldown = cooldown * 2;
+    }
+    return Math.min(cooldown, GEMINI_TRANSIENT_MAX_COOLDOWN_MS);
+}
+
+long geminiDecisionUntil(HashMap decision, long now, int streak) {
+    if (((Boolean) decision.get("permanent")).booleanValue()) return 0;
+    long untilAt = ((Long) decision.get("untilAt")).longValue();
+    if (untilAt > 0) return untilAt;
+    if (((Boolean) decision.get("transient")).booleanValue()) return now + geminiTransientCooldownMs(streak);
+    return now + ((Long) decision.get("cooldownMs")).longValue();
+}
+
+void applyGeminiFailure(JSONObject gemini, String id, HashMap decision, long now) {
+    JSONObject states = geminiStatesOf(gemini);
+    JSONObject previous = states.optJSONObject(id);
+    int streak = (previous != null ? previous.optInt("streak", 0) : 0) + 1;
+    boolean permanent = ((Boolean) decision.get("permanent")).booleanValue();
+
+    JSONObject state = new JSONObject();
+    state.put("status", permanent ? "invalid" : "cooldown");
+    state.put("until", geminiDecisionUntil(decision, now, streak));
+    state.put("reason", (String) decision.get("reason"));
+    state.put("code", ((Integer) decision.get("status")).intValue());
+    state.put("lastErrorAt", now);
+    state.put("streak", streak);
+    states.put(id, state);
+
+    if (id.equals(geminiActiveKeyId(gemini))) gemini.remove("activeKeyId");
+}
+
+boolean applyGeminiSuccess(JSONObject gemini, String id) {
+    boolean changed = false;
+    JSONObject states = geminiStatesOf(gemini);
+    if (states.has(id)) {
+        states.remove(id);
+        changed = true;
+    }
+    if (!id.equals(geminiActiveKeyId(gemini))) {
+        gemini.put("activeKeyId", id);
+        changed = true;
+    }
+    return changed;
+}
+
+void persistGeminiState(JSONObject live) {
+    try {
+        writeConfigFile(live);
+    } catch (Throwable persistError) {
+        tasker.log("Reactor IA: falha ao salvar estado das chaves: " + persistError.toString());
+    }
+}
+
+void recordGeminiFailure(JSONObject cfgRoot, String id, HashMap decision, long now) {
+    synchronized (configLock()) {
+        JSONObject live = liveConfig(cfgRoot);
+        applyGeminiFailure(geminiSettingsOf(live), id, decision, now);
+        persistGeminiState(live);
+    }
+}
+
+void recordGeminiSuccess(JSONObject cfgRoot, String id) {
+    synchronized (configLock()) {
+        JSONObject live = liveConfig(cfgRoot);
+        if (applyGeminiSuccess(geminiSettingsOf(live), id)) persistGeminiState(live);
+    }
+}
+
+String buildGeminiUnavailableMessage(long nextAttemptAt, String lang) {
+    if (nextAttemptAt <= 0) return reactorText(lang, "ai.allInvalid", NO_ARGS);
+    java.util.Locale locale = new java.util.Locale(lang);
+    java.util.Date nextDate = new java.util.Date(nextAttemptAt);
+    java.text.SimpleDateFormat dayFormat = new java.text.SimpleDateFormat("yyyyMMdd");
+    boolean sameDay = dayFormat.format(nextDate).equals(dayFormat.format(new java.util.Date(System.currentTimeMillis())));
+    java.text.DateFormat format;
+    if (sameDay) {
+        format = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT, locale);
+    } else {
+        format = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT, locale);
+    }
+    return reactorText(lang, "ai.allUnavailable", new String[]{format.format(nextDate)});
+}
+
+String describeGeminiRequestFailure(HashMap decision, String lang) {
+    String message = truncateGemini((String) decision.get("message"), GEMINI_ERROR_DETAIL_MAX_LENGTH);
+    String text = reactorText(lang, "ai.requestFailed", new String[]{"" + decision.get("status")});
+    if (message.length() > 0) text = text + " " + message;
+    return text;
+}
+
+HashMap readGeminiContent(String bodyText, String lang) {
+    HashMap result = new HashMap();
+    try {
+        JSONObject root = new JSONObject(bodyText);
+        String blockReason = "";
+        JSONObject feedback = root.optJSONObject("promptFeedback");
+        if (feedback != null) blockReason = feedback.optString("blockReason", "");
+        if (blockReason.length() > 0) {
+            result.put("failureReason", reactorText(lang, "ai.blocked", new String[]{blockReason}));
+            return result;
+        }
+
+        JSONObject candidate = null;
+        JSONArray candidates = root.optJSONArray("candidates");
+        if (candidates != null) candidate = candidates.optJSONObject(0);
+
+        JSONArray parts = null;
+        if (candidate != null) {
+            JSONObject content = candidate.optJSONObject("content");
+            if (content != null) parts = content.optJSONArray("parts");
+        }
+
+        StringBuilder sb = new StringBuilder();
+        int partCount = parts != null ? parts.length() : 0;
+        for (int pi = 0; pi < partCount; pi++) {
+            JSONObject part = parts.optJSONObject(pi);
+            if (part == null || part.optBoolean("thought", false)) continue;
+            sb.append(part.optString("text", ""));
+        }
+
+        String text = sb.toString().trim();
+        if (text.length() > 0) {
+            result.put("resultText", text);
+            return result;
+        }
+
+        String finishReason = candidate != null ? candidate.optString("finishReason", "") : "";
+        if (finishReason.length() > 0 && !finishReason.equals("STOP")) {
+            result.put("failureReason", reactorText(lang, "ai.blocked", new String[]{finishReason}));
+        } else {
+            result.put("failureReason", reactorText(lang, "ai.empty", NO_ARGS));
+        }
+    } catch (Exception parseError) {
+        tasker.log("Reactor IA: resposta inválida: " + parseError.toString());
+        result.put("failureReason", reactorText(lang, "ai.invalidResponse", NO_ARGS));
+    }
+    return result;
+}
+
+String geminiLowestThinkingLevel(String name) {
+    if (name.equals("gemini-4-argon") || name.equals("gemini-3.8-flash")
+        || name.equals("gemini-3.1-pro-preview") || name.equals("gemini-3-pro-preview")) {
+        return "low";
+    }
+    return "minimal";
+}
+
+JSONObject geminiDisabledThinkingConfig(String model) {
+    String name = model == null ? "" : model.toLowerCase();
+    JSONObject config = new JSONObject();
+    if (name.startsWith("gemini-2.5")) {
+        int budget = name.startsWith("gemini-2.5-pro") ? 128 : 0;
+        config.put("thinkingBudget", budget);
+        return config;
+    }
+    if (name.startsWith("gemini-3") || name.startsWith("gemini-4")) {
+        config.put("thinkingLevel", geminiLowestThinkingLevel(name));
+        return config;
+    }
+    return null;
+}
+
+HashMap buildGeminiRequestBodies(String text, String systemInstructions, String model, boolean thinkingEnabled) {
+    JSONObject part = new JSONObject(); part.put("text", text);
+    JSONArray parts = new JSONArray(); parts.put(part);
+    JSONObject contentObj = new JSONObject(); contentObj.put("parts", parts);
+    JSONArray contents = new JSONArray(); contents.put(contentObj);
+    JSONObject geminiBody = new JSONObject();
+    if (systemInstructions != null && systemInstructions.length() > 0) {
+        JSONObject sp = new JSONObject(); sp.put("text", systemInstructions);
+        JSONArray spArr = new JSONArray(); spArr.put(sp);
+        JSONObject siObj = new JSONObject(); siObj.put("parts", spArr);
+        geminiBody.put("systemInstruction", siObj);
+    }
+    geminiBody.put("contents", contents);
+
+    HashMap bodies = new HashMap();
+    bodies.put("fallback", geminiBody.toString());
+
+    JSONObject thinkingConfig = null;
+    if (!thinkingEnabled) thinkingConfig = geminiDisabledThinkingConfig(model);
+    if (thinkingConfig != null) {
+        JSONObject generationConfig = new JSONObject();
+        generationConfig.put("thinkingConfig", thinkingConfig);
+        geminiBody.put("generationConfig", generationConfig);
+    }
+    bodies.put("request", geminiBody.toString());
+    return bodies;
+}
+
+boolean isGeminiThinkingRejection(HashMap decision) {
+    int status = ((Integer) decision.get("status")).intValue();
+    return status == 400 && ((String) decision.get("message")).toLowerCase().contains("think");
+}
+
+HashMap generateGeminiWithRotation(String model, String bodyJson, String fallbackBodyJson, JSONObject cfgRoot) {
+    HashMap result = new HashMap();
+    String lang = reactorLanguage();
+    HashSet skipped = new HashSet();
+    HashSet retried = new HashSet();
+    String activeBody = bodyJson;
+    long startedAt = System.currentTimeMillis();
+    long retryAt = 0;
+    int attempts = 0;
+    int maxAttempts = 2;
+
+    synchronized (configLock()) {
+        int enabledKeys = countGeminiEnabledKeys(geminiSettingsOf(liveConfig(cfgRoot)));
+        if (enabledKeys == 0) {
+            result.put("failureReason", reactorText(lang, "ai.notConfigured", NO_ARGS));
+        } else if (enabledKeys * 2 > maxAttempts) {
+            maxAttempts = enabledKeys * 2;
+        }
+    }
+    if (result.containsKey("failureReason")) {
+        tasker.log("Reactor IA: nenhuma chave de API ativa em Configurações > IA - Gemini.");
+        return result;
+    }
+
+    if (!bodyJson.equals(fallbackBodyJson)) maxAttempts++;
+
+    while (attempts < maxAttempts) {
+        long now = System.currentTimeMillis();
+        if (now - startedAt > GEMINI_TOTAL_BUDGET_MS) {
+            result.put("failureReason", reactorText(lang, "ai.timeout", NO_ARGS));
+            return result;
+        }
+
+        HashMap pick;
+        synchronized (configLock()) {
+            pick = pickGeminiKey(geminiSettingsOf(liveConfig(cfgRoot)), skipped, now);
+        }
+        String keyId = (String) pick.get("id");
+        if (keyId == null) {
+            long nextAttemptAt = retryAt > 0 ? retryAt : ((Long) pick.get("retryAt")).longValue();
+            result.put("failureReason", buildGeminiUnavailableMessage(nextAttemptAt, lang));
+            return result;
+        }
+
+        attempts++;
+        String label = ((String) pick.get("label")).length() > 0 ? (String) pick.get("label") : maskGeminiKey((String) pick.get("secret"));
+        HashMap outcome = sendGeminiRequest((String) pick.get("secret"), model, activeBody);
+        int status = outcome.containsKey("status") ? ((Integer) outcome.get("status")).intValue() : 0;
+
+        if (status >= 200 && status < 300 && !outcome.containsKey("failure")) {
+            recordGeminiSuccess(cfgRoot, keyId);
+            return readGeminiContent((String) outcome.get("body"), lang);
+        }
+
+        HashMap decision = classifyGeminiFailure(outcome, now);
+        if (!((Boolean) decision.get("rotate")).booleanValue()) {
+            if (!activeBody.equals(fallbackBodyJson) && isGeminiThinkingRejection(decision)) {
+                tasker.log("Reactor IA: o modelo " + model + " recusou a configuração de thinking; repetindo com o padrão do modelo.");
+                activeBody = fallbackBodyJson;
+                continue;
+            }
+            tasker.log("Reactor IA: requisição recusada (HTTP " + status + ") com a chave " + label + ".");
+            result.put("failureReason", describeGeminiRequestFailure(decision, lang));
+            return result;
+        }
+
+        if (((Boolean) decision.get("transient")).booleanValue() && !retried.contains(keyId)) {
+            retried.add(keyId);
+            Thread.sleep(GEMINI_TRANSIENT_RETRY_DELAY_MS + Math.round(Math.random() * 400));
+            continue;
+        }
+
+        skipped.add(keyId);
+        long until = geminiDecisionUntil(decision, now, 1);
+        if (until > 0 && (retryAt == 0 || until < retryAt)) retryAt = until;
+        recordGeminiFailure(cfgRoot, keyId, decision, now);
+        tasker.log("Reactor IA: chave " + label + " rotacionada (" + decision.get("reason") + ", HTTP " + status + ").");
+    }
+
+    result.put("failureReason", buildGeminiUnavailableMessage(retryAt, lang));
+    return result;
+}

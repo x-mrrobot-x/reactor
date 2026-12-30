@@ -16,7 +16,7 @@ HashMap callGoogleTranslate(String text, String targetLang) {
     try {
         if (!resp.isSuccessful()) {
             tasker.log("Reactor Tradução: resposta HTTP " + resp.code());
-            result.put("failureReason", "Falha ao traduzir (erro do servidor).");
+            result.put("failureReason", reactorText(reactorLanguage(), "translate.serverError", NO_ARGS));
             return result;
         }
         JSONArray root = new JSONArray(resp.body().string());
@@ -30,51 +30,49 @@ HashMap callGoogleTranslate(String text, String targetLang) {
     }
 }
 
+HashMap sendGeminiRequest(String apiKey, String model, String bodyJson) {
+    HashMap outcome = new HashMap();
+    try {
+        MediaType mediaType = MediaType.parse("application/json; charset=utf-8");
+        RequestBody reqBody = RequestBody.create(mediaType, bodyJson);
+        Request req = new Request.Builder()
+            .url("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent")
+            .header("x-goog-api-key", apiKey)
+            .post(reqBody)
+            .build();
+        Response resp = httpClient.newCall(req).execute();
+        try {
+            outcome.put("status", Integer.valueOf(resp.code()));
+            outcome.put("body", resp.body().string());
+            outcome.put("retryAfter", resp.header("Retry-After"));
+        } finally {
+            resp.close();
+        }
+    } catch (java.net.SocketTimeoutException timeoutError) {
+        outcome.put("failure", "timeout");
+    } catch (java.io.IOException networkError) {
+        outcome.put("failure", "network");
+    }
+    return outcome;
+}
+
 HashMap callGemini(String text, String systemInstructions, JSONObject cfgRoot) {
     HashMap result = new HashMap();
 
-    JSONObject gemini = cfgRoot.getJSONObject("settings").getJSONObject("gemini");
-    String apiKey = gemini.optString("apiKey", "");
-    String model = gemini.optString("model", "");
+    String model;
+    boolean thinkingEnabled;
+    synchronized (configLock()) {
+        JSONObject gemini = geminiSettingsOf(liveConfig(cfgRoot));
+        model = gemini.optString("model", "");
+        thinkingEnabled = gemini.optBoolean("thinkingEnabled", true);
+    }
 
-    if (apiKey.length() == 0 || model.length() == 0) {
-        tasker.log("Reactor IA: chave de API ou modelo não configurados em Configurações > IA - Gemini.");
-        result.put("failureReason", "Chave de API do Gemini não configurada. Abra o Reactor > Configurações > IA · Gemini.");
+    if (model.length() == 0) {
+        tasker.log("Reactor IA: modelo não configurado em Configurações > IA - Gemini.");
+        result.put("failureReason", reactorText(reactorLanguage(), "ai.notConfigured", NO_ARGS));
         return result;
     }
 
-    JSONObject part = new JSONObject(); part.put("text", text);
-    JSONArray parts = new JSONArray(); parts.put(part);
-    JSONObject contentObj = new JSONObject(); contentObj.put("parts", parts);
-    JSONArray contents = new JSONArray(); contents.put(contentObj);
-    JSONObject geminiBody = new JSONObject();
-    if (systemInstructions != null && systemInstructions.length() > 0) {
-        JSONObject sp = new JSONObject(); sp.put("text", systemInstructions);
-        JSONArray spArr = new JSONArray(); spArr.put(sp);
-        JSONObject siObj = new JSONObject(); siObj.put("parts", spArr);
-        geminiBody.put("systemInstruction", siObj);
-    }
-    geminiBody.put("contents", contents);
-
-    String url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + apiKey;
-    MediaType mediaType = MediaType.parse("application/json; charset=utf-8");
-    RequestBody reqBody = RequestBody.create(mediaType, geminiBody.toString());
-    Request req = new Request.Builder().url(url).post(reqBody).build();
-    Response resp = httpClient.newCall(req).execute();
-    try {
-        if (!resp.isSuccessful()) {
-            tasker.log("Reactor IA: resposta HTTP " + resp.code());
-            result.put("failureReason", "Falha ao processar com IA (erro do servidor Gemini).");
-            return result;
-        }
-        JSONObject root = new JSONObject(resp.body().string());
-        JSONObject cand = root.getJSONArray("candidates").getJSONObject(0);
-        JSONArray respParts = cand.getJSONObject("content").getJSONArray("parts");
-        StringBuilder sb = new StringBuilder();
-        for (int pi = 0; pi < respParts.length(); pi++) sb.append(respParts.getJSONObject(pi).getString("text"));
-        result.put("resultText", sb.toString().trim());
-        return result;
-    } finally {
-        resp.close();
-    }
+    HashMap bodies = buildGeminiRequestBodies(text, systemInstructions, model, thinkingEnabled);
+    return generateGeminiWithRotation(model, (String) bodies.get("request"), (String) bodies.get("fallback"), cfgRoot);
 }

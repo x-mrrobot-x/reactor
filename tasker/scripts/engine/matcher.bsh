@@ -11,20 +11,14 @@ int MAX_REGEX_INPUT_LEN = 500;
 
 void recordRuleExecution(JSONObject liveCfg, String ruleId, String provider) {
     try {
-        JSONObject stats = liveCfg.has("stats") ? liveCfg.getJSONObject("stats") : new JSONObject();
-        stats.put("rulesExecutedCount", stats.optLong("rulesExecutedCount", 0) + 1);
-        stats.put("lastExecutedRuleId", ruleId != null ? ruleId : "");
-        stats.put("lastExecutedProvider", provider != null ? provider : "");
-        stats.put("lastExecutedAt", System.currentTimeMillis());
-        liveCfg.put("stats", stats);
-
-        File file = new File(configPath);
-        FileWriter writer = null;
-        try {
-            writer = new FileWriter(file, false);
-            writer.write(liveCfg.toString(2));
-        } finally {
-            if (writer != null) writer.close();
+        synchronized (configLock()) {
+            JSONObject stats = liveCfg.has("stats") ? liveCfg.getJSONObject("stats") : new JSONObject();
+            stats.put("rulesExecutedCount", stats.optLong("rulesExecutedCount", 0) + 1);
+            stats.put("lastExecutedRuleId", ruleId != null ? ruleId : "");
+            stats.put("lastExecutedProvider", provider != null ? provider : "");
+            stats.put("lastExecutedAt", System.currentTimeMillis());
+            liveCfg.put("stats", stats);
+            writeConfigFile(liveCfg);
         }
     } catch (Throwable e) {
         tasker.log("Reactor: falha ao registrar execução da regra '" + ruleId + "': " + e.toString());

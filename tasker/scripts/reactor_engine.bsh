@@ -1,5 +1,8 @@
+source(baseDir + "/engine/config_store.bsh");
+source(baseDir + "/engine/messages.bsh");
 source(baseDir + "/engine/ui_feedback.bsh");
 source(baseDir + "/engine/template.bsh");
+source(baseDir + "/engine/gemini_rotation.bsh");
 source(baseDir + "/engine/ai_client.bsh");
 source(baseDir + "/engine/actions.bsh");
 source(baseDir + "/engine/matcher.bsh");

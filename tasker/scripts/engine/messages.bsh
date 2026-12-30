@@ -1,0 +1,75 @@
+import java.util.HashMap;
+
+HashMap REACTOR_TEXTS = new HashMap();
+String[] NO_ARGS = new String[0];
+
+void defineText(String key, String pt, String en, String es) {
+    REACTOR_TEXTS.put(key, new String[]{pt, en, es});
+}
+
+defineText("ai.notConfigured",
+    "Chave de API do Gemini não configurada. Abra o Reactor > Configurações > IA · Gemini.",
+    "Gemini API key not configured. Open Reactor > Settings > AI · Gemini.",
+    "Clave de API de Gemini no configurada. Abre Reactor > Ajustes > IA · Gemini.");
+defineText("ai.allUnavailable",
+    "Todas as chaves de API do Gemini estão indisponíveis. Nova tentativa possível: {0}.",
+    "All Gemini API keys are unavailable. Next attempt possible: {0}.",
+    "Todas las claves de API de Gemini no están disponibles. Próximo intento posible: {0}.");
+defineText("ai.allInvalid",
+    "Todas as chaves de API do Gemini foram recusadas. Revise em Reactor > Configurações > IA · Gemini.",
+    "All Gemini API keys were rejected. Review them in Reactor > Settings > AI · Gemini.",
+    "Todas las claves de API de Gemini fueron rechazadas. Revísalas en Reactor > Ajustes > IA · Gemini.");
+defineText("ai.timeout",
+    "Falha ao processar com IA (tempo esgotado).",
+    "AI processing failed (timed out).",
+    "Falló el procesamiento con IA (tiempo agotado).");
+defineText("ai.blocked",
+    "A IA bloqueou a resposta ({0}).",
+    "The AI blocked the response ({0}).",
+    "La IA bloqueó la respuesta ({0}).");
+defineText("ai.empty",
+    "A IA não retornou conteúdo.",
+    "The AI returned no content.",
+    "La IA no devolvió contenido.");
+defineText("ai.invalidResponse",
+    "Falha ao processar com IA (resposta inválida).",
+    "AI processing failed (invalid response).",
+    "Falló el procesamiento con IA (respuesta no válida).");
+defineText("ai.requestFailed",
+    "Falha ao processar com IA (HTTP {0}).",
+    "AI processing failed (HTTP {0}).",
+    "Falló el procesamiento con IA (HTTP {0}).");
+defineText("ai.unexpected",
+    "Falha ao processar com IA (erro inesperado).",
+    "AI processing failed (unexpected error).",
+    "Falló el procesamiento con IA (error inesperado).");
+defineText("translate.serverError",
+    "Falha ao traduzir (erro do servidor).",
+    "Translation failed (server error).",
+    "Falló la traducción (error del servidor).");
+defineText("translate.unexpected",
+    "Falha ao traduzir (erro inesperado).",
+    "Translation failed (unexpected error).",
+    "Falló la traducción (error inesperado).");
+
+String reactorLanguage() {
+    Object stored = tasker.getJavaVariable("reactorSystemLanguage");
+    if (stored == null || stored == void) return "en";
+    String[] parts = ((String) stored).trim().toLowerCase().split("[-_]");
+    String code = parts.length > 0 ? parts[0] : "";
+    if (code.equals("pt") || code.equals("es")) return code;
+    return "en";
+}
+
+String reactorText(String lang, String key, String[] args) {
+    String[] variants = (String[]) REACTOR_TEXTS.get(key);
+    if (variants == null) return key;
+    int index = 1;
+    if (lang.equals("pt")) index = 0;
+    else if (lang.equals("es")) index = 2;
+    String text = variants[index];
+    for (int i = 0; i < args.length; i++) {
+        text = text.replace("{" + i + "}", args[i]);
+    }
+    return text;
+}

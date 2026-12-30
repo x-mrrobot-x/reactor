@@ -1,6 +1,8 @@
 import SettingsModel from "./settings.model.js";
 import SettingsView from "./settings.view.js";
+import GeminiDialogView from "./gemini-dialog.view.js";
 import AppState from "../../core/app-state.js";
+import GeminiProbe from "../../core/gemini-probe.js";
 import Theme from "../../core/theme.js";
 import Toast from "../../core/toast.js";
 import I18n from "../../core/i18n.js";
@@ -31,14 +33,22 @@ function saveFileLogging() {
   AppState.mutateConfig(mutateFn, message);
 }
 
-function saveGemini() {
-  const { geminiModelSelect, geminiApiKeyInput } = SettingsView.getElements();
-  const { mutateFn, message } = SettingsModel.buildGeminiMutation({
-    model: geminiModelSelect.value,
-    apiKey: geminiApiKeyInput.value
+async function openGeminiDialog() {
+  await AppState.refreshGeminiRuntime();
+  const draft = SettingsModel.createGeminiDraft();
+  GeminiDialogView.open(draft, {
+    onSave: async () => {
+      const { mutateFn, message } = SettingsModel.buildGeminiMutation(draft);
+      const response = await AppState.mutateConfig(mutateFn, message);
+      if (response.ok !== false) await AppState.refreshGeminiRuntime();
+      return response;
+    },
+    onTest: entry => GeminiProbe.probe(entry.key.trim(), draft.model)
   });
-  AppState.mutateConfig(mutateFn, message);
-  SettingsView.updateGeminiWarning();
+}
+
+function refreshOnSettingsPage(event) {
+  if (event && event.page === "settings") AppState.refreshGeminiRuntime();
 }
 
 async function handleImportFile() {
@@ -63,7 +73,7 @@ async function handleImportFile() {
 const handlers = {
   onThemeChange: saveTheme,
   onLanguageChange: saveLanguage,
-  onGeminiChange: saveGemini,
+  onGeminiConfigClick: openGeminiDialog,
   onFileLoggingChange: saveFileLogging,
   onExportClick: () =>
     AppState.performAction("export_config", { config: AppState.getConfig() }),
@@ -75,8 +85,7 @@ function attachEvents() {
   const {
     themeSelect,
     langSelect,
-    geminiModelSelect,
-    geminiApiKeyInput,
+    geminiConfigBtn,
     fileLoggingToggle,
     exportConfigBtn,
     importConfigBtn,
@@ -85,8 +94,7 @@ function attachEvents() {
 
   themeSelect.addEventListener("change", handlers.onThemeChange);
   langSelect.addEventListener("change", handlers.onLanguageChange);
-  geminiModelSelect.addEventListener("change", handlers.onGeminiChange);
-  geminiApiKeyInput.addEventListener("change", handlers.onGeminiChange);
+  geminiConfigBtn.addEventListener("click", handlers.onGeminiConfigClick);
   fileLoggingToggle.addEventListener("change", handlers.onFileLoggingChange);
   exportConfigBtn.addEventListener("click", handlers.onExportClick);
   importConfigBtn.addEventListener("click", handlers.onImportClick);
@@ -97,7 +105,9 @@ function init() {
   if (isInitialized) return;
   SettingsView.init();
   attachEvents();
-  EventBus.on("i18n:changed", SettingsView.updateGeminiWarning);
+  EventBus.on("i18n:changed", SettingsView.renderGeminiSummary);
+  EventBus.on("appstate:changed", SettingsView.renderGeminiSummary);
+  EventBus.on("navigation:changed", refreshOnSettingsPage);
   isInitialized = true;
 }
 

@@ -5,6 +5,11 @@ String action = tasker.getVariable("action");
 String callId = tasker.getVariable("call_id");
 String workDir = tasker.getVariable("work_dir");
 
+String systemLanguage = tasker.getVariable("sys_lang_code");
+if (systemLanguage != null && systemLanguage.trim().length() > 0) {
+    tasker.setJavaVariable("reactorSystemLanguage", systemLanguage.trim());
+}
+
 String routerPayload = null;
 try {
     routerPayload = source(workDir + "/reactor_router.bsh");

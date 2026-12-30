@@ -25,7 +25,13 @@ String buildResult(boolean active, String message) {
 
 String CONFIG_PATH = workDir + "/reactor.json";
 
+Object existingConfigLock = tasker.getJavaVariable("reactorLock");
+if (existingConfigLock == null || existingConfigLock == void) {
+    tasker.setJavaVariable("reactorLock", new Object());
+}
+
 source(workDir + "/sync_clipboard_profile.bsh");
+source(workDir + "/gemini_config.bsh");
 
 HashMap scripts = new HashMap();
 scripts.put("get_status", "get_status.bsh");

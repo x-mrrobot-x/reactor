@@ -2,6 +2,7 @@ import Environment from "./env.js";
 import EventBus from "./event-bus.js";
 import Toast from "./toast.js";
 import Registry from "./registry.js";
+import GeminiKeys from "./gemini-keys.js";
 import Utils from "../lib/utils.js";
 
 const DEFAULT_CONFIG = {
@@ -219,7 +220,7 @@ const DEFAULT_CONFIG = {
     theme: "dark",
     language: "pt",
     ruleViewMode: "grouped",
-    gemini: { model: "gemini-2.5-flash", apiKey: "" },
+    gemini: GeminiKeys.normalizeSettings(null, Registry.DEFAULT_GEMINI_MODEL),
     fileLoggingEnabled: false
   }
 };
@@ -251,6 +252,10 @@ function normalizeConfig(config) {
   if (!normalized.settings || typeof normalized.settings !== "object") {
     normalized.settings = Utils.deepClone(DEFAULT_CONFIG.settings);
   }
+  normalized.settings.gemini = GeminiKeys.normalizeSettings(
+    normalized.settings.gemini,
+    Registry.DEFAULT_GEMINI_MODEL
+  );
   if (!normalized.stats || typeof normalized.stats !== "object") {
     normalized.stats = { rulesExecutedCount: 0 };
   }
@@ -277,7 +282,7 @@ const state = {
       theme: "dark",
       language: "pt",
       ruleViewMode: "grouped",
-      gemini: { model: "gemini-2.5-flash", apiKey: "" },
+      gemini: GeminiKeys.normalizeSettings(null, Registry.DEFAULT_GEMINI_MODEL),
       fileLoggingEnabled: false
     }
   }
@@ -411,6 +416,17 @@ async function performAction(action, payload) {
   return response;
 }
 
+async function refreshGeminiRuntime() {
+  const status = await Environment.runAction("get_status", {});
+  const settings = status && status.config && status.config.settings;
+  if (status.ok === false || !settings) return;
+  state.config.settings.gemini = GeminiKeys.normalizeSettings(
+    settings.gemini,
+    Registry.DEFAULT_GEMINI_MODEL
+  );
+  EventBus.emit("appstate:changed", { full: false });
+}
+
 async function load() {
   const status = await Environment.runAction("get_status", {});
   if (status.ok === false) {
@@ -463,5 +479,6 @@ export default {
   mutateConfig,
   performAction,
   importConfig,
+  refreshGeminiRuntime,
   load
 };

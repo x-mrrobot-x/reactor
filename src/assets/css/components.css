@@ -169,7 +169,10 @@
 }
 
 .field-row input[type="text"],
+.field-row input[type="password"],
 .field-row input[type="number"],
+.key-card input[type="text"],
+.key-card input[type="password"],
 select,
 textarea {
   flex: 1;
@@ -194,7 +197,10 @@ textarea {
 }
 
 .field-row input[type="text"]:focus,
+.field-row input[type="password"]:focus,
 .field-row input[type="number"]:focus,
+.key-card input[type="text"]:focus,
+.key-card input[type="password"]:focus,
 select:focus,
 textarea:focus {
   outline: none;

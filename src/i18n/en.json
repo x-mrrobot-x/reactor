@@ -310,9 +310,60 @@
     },
     "ai": {
       "model": "Model",
-      "apiKey": "API Key",
-      "apiKeyHint": "The key is stored only on this device, in local storage.",
-      "apiKeyMissingWarning": "No API key configured — any rule with the \"Process with AI\" action will fail when triggered."
+      "keys": "API keys",
+      "keysNone": "No keys",
+      "keysSummary": "Available: {{ready}} of {{total}}",
+      "configure": "Configure AI",
+      "apiKeyMissingWarning": "Without an available API key, any rule with the \"Process with AI\" action will fail when triggered.",
+      "dialog": {
+        "title": "AI · Gemini",
+        "subtitle": "Model and API keys",
+        "keysHint": "Keys are stored only on this device. When a key exceeds its quota or fails, Reactor automatically moves on to the next one in the list, from top to bottom.",
+        "keyNamePlaceholder": "Key {{n}}",
+        "addKey": "Add key",
+        "testKeys": "Test keys",
+        "testing": "Testing…",
+        "emptyKeys": "No keys added. Add at least one to use AI.",
+        "show": "Show key",
+        "hide": "Hide key",
+        "enabled": "Key enabled",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "remove": "Remove key",
+        "cancel": "Cancel",
+        "save": "Save",
+        "close": "Close",
+        "thinking": "Thinking",
+        "thinkingHint": "When off, Reactor asks Gemini for the lowest reasoning level possible: faster and cheaper responses. Some models can't be fully turned off and use the lowest level they accept."
+      },
+      "status": {
+        "inUse": "In use",
+        "ready": "Ready",
+        "valid": "Valid",
+        "disabled": "Disabled",
+        "cooldown": "Paused until {{time}}",
+        "noQuota": "No quota",
+        "invalid": "Invalid",
+        "error": "Error",
+        "testing": "Testing…"
+      },
+      "reason": {
+        "quota_daily": "Daily quota exceeded",
+        "rate_limit": "Rate limit exceeded",
+        "invalid_key": "Invalid, revoked or unauthorized key",
+        "precondition": "Project has no API access (billing or region)",
+        "server_error": "Gemini server error",
+        "network": "Network failure",
+        "timeout": "Request timed out",
+        "client_error": "Request rejected by Gemini"
+      },
+      "toast": {
+        "duplicateKey": "There are duplicate keys in the list",
+        "nothingToTest": "Add at least one enabled key to test"
+      },
+      "thinking": "Thinking",
+      "thinkingOn": "On",
+      "thinkingOff": "Off"
     },
     "backup": {
       "export": "Export configuration",

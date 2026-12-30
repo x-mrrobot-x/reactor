@@ -32,6 +32,7 @@
     />
     <link rel="stylesheet" href="src/features/providers/providers.css" />
     <link rel="stylesheet" href="src/features/settings/settings.css" />
+    <link rel="stylesheet" href="src/features/settings/gemini-dialog.css" />
 
     <link rel="stylesheet" href="src/assets/css/utilities.css" />
 
@@ -450,31 +451,35 @@
               IA · Gemini
             </h3>
             <div class="card settings-card">
-              <div class="field-row">
-                <label for="gemini-model-select" data-i18n="settings.ai.model"
-                  >Modelo</label
+              <div class="about-line">
+                <span class="about-label" data-i18n="settings.ai.model"
+                  >Modelo</span
                 >
-                <select id="gemini-model-select">
-                  <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
-                  <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
-                  <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
-                </select>
+                <span class="about-value" id="gemini-model-value"></span>
               </div>
-              <div class="field-row">
-                <label for="gemini-api-key-input" data-i18n="settings.ai.apiKey"
-                  >Chave API</label
+              <div class="about-line">
+                <span class="about-label" data-i18n="settings.ai.thinking"
+                  >Thinking</span
                 >
-                <input
-                  type="text"
-                  id="gemini-api-key-input"
-                  placeholder="AIza..."
-                />
+                <span class="about-value" id="gemini-thinking-value"></span>
               </div>
-              <p class="hint" data-i18n="settings.ai.apiKeyHint">
-                A chave fica salva apenas neste dispositivo, no armazenamento
-                local.
-              </p>
-              <p class="hint hint-warn" id="gemini-api-key-warning"></p>
+              <div class="about-line">
+                <span class="about-label" data-i18n="settings.ai.keys"
+                  >Chaves de API</span
+                >
+                <span class="about-value" id="gemini-keys-value"></span>
+              </div>
+              <p class="hint hint-warn" id="gemini-warning"></p>
+              <div class="ai-actions">
+                <button
+                  type="button"
+                  class="btn btn-ghost"
+                  id="gemini-config-btn"
+                  data-i18n="settings.ai.configure"
+                >
+                  Configurar IA
+                </button>
+              </div>
             </div>
           </section>
 

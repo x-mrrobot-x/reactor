@@ -310,9 +310,60 @@
     },
     "ai": {
       "model": "Modelo",
-      "apiKey": "Chave API",
-      "apiKeyHint": "A chave fica salva apenas neste dispositivo, no armazenamento local.",
-      "apiKeyMissingWarning": "Sem chave de API configurada, qualquer regra com a ação \"Processar com IA\" vai falhar quando disparada."
+      "keys": "Chaves de API",
+      "keysNone": "Nenhuma chave",
+      "keysSummary": "Disponíveis: {{ready}} de {{total}}",
+      "configure": "Configurar IA",
+      "apiKeyMissingWarning": "Sem chave de API disponível, qualquer regra com a ação \"Processar com IA\" vai falhar quando disparada.",
+      "dialog": {
+        "title": "IA · Gemini",
+        "subtitle": "Modelo e chaves de API",
+        "keysHint": "As chaves ficam salvas apenas neste dispositivo. Quando uma chave excede a cota ou falha, o Reactor passa automaticamente para a próxima da lista, de cima para baixo.",
+        "keyNamePlaceholder": "Chave {{n}}",
+        "addKey": "Adicionar chave",
+        "testKeys": "Testar chaves",
+        "testing": "Testando…",
+        "emptyKeys": "Nenhuma chave cadastrada. Adicione ao menos uma para usar a IA.",
+        "show": "Mostrar chave",
+        "hide": "Ocultar chave",
+        "enabled": "Chave ativa",
+        "moveUp": "Mover para cima",
+        "moveDown": "Mover para baixo",
+        "remove": "Remover chave",
+        "cancel": "Cancelar",
+        "save": "Salvar",
+        "close": "Fechar",
+        "thinking": "Raciocínio (thinking)",
+        "thinkingHint": "Quando desativado, o Reactor pede ao Gemini o menor nível de raciocínio possível: respostas mais rápidas e baratas. Alguns modelos não desligam por completo e usam o nível mínimo que aceitam."
+      },
+      "status": {
+        "inUse": "Em uso",
+        "ready": "Pronta",
+        "valid": "Válida",
+        "disabled": "Desativada",
+        "cooldown": "Em espera até {{time}}",
+        "noQuota": "Sem cota",
+        "invalid": "Inválida",
+        "error": "Erro",
+        "testing": "Testando…"
+      },
+      "reason": {
+        "quota_daily": "Cota diária excedida",
+        "rate_limit": "Limite de requisições excedido",
+        "invalid_key": "Chave inválida, revogada ou sem permissão",
+        "precondition": "Projeto sem acesso à API (faturamento ou região)",
+        "server_error": "Erro no servidor do Gemini",
+        "network": "Falha de rede",
+        "timeout": "Tempo esgotado",
+        "client_error": "Requisição recusada pelo Gemini"
+      },
+      "toast": {
+        "duplicateKey": "Há chaves duplicadas na lista",
+        "nothingToTest": "Adicione ao menos uma chave ativa para testar"
+      },
+      "thinking": "Thinking",
+      "thinkingOn": "Ativado",
+      "thinkingOff": "Desativado"
     },
     "backup": {
       "export": "Exportar configuração",

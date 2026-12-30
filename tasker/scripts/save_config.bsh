@@ -8,25 +8,31 @@ try {
     if (!payload.has("config")) throw new JavaCodeException("Config ausente no payload.");
     JSONObject cfgRoot = payload.getJSONObject("config");
 
-    Object rawCfg = tasker.getJavaVariable("reactorConfig");
-    if (rawCfg != null && rawCfg != void) {
-        JSONObject currentCfg = (JSONObject) rawCfg;
-        if (currentCfg.has("stats")) {
-            cfgRoot.put("stats", currentCfg.getJSONObject("stats"));
+    Object configLock = tasker.getJavaVariable("reactorLock");
+    synchronized (configLock) {
+        Object rawCfg = tasker.getJavaVariable("reactorConfig");
+        JSONObject currentCfg = null;
+        if (rawCfg != null && rawCfg != void) {
+            currentCfg = (JSONObject) rawCfg;
+            if (currentCfg.has("stats")) {
+                cfgRoot.put("stats", currentCfg.getJSONObject("stats"));
+            }
         }
-    }
 
-    File file = new File(CONFIG_PATH);
-    file.getParentFile().mkdirs();
-    FileWriter writer = null;
-    try {
-        writer = new FileWriter(file, false);
-        writer.write(cfgRoot.toString(2));
-    } finally {
-        if (writer != null) writer.close();
-    }
+        mergeGeminiRuntime(cfgRoot, currentCfg);
 
-    tasker.setJavaVariable("reactorConfig", cfgRoot);
+        File file = new File(CONFIG_PATH);
+        file.getParentFile().mkdirs();
+        FileWriter writer = null;
+        try {
+            writer = new FileWriter(file, false);
+            writer.write(cfgRoot.toString(2));
+        } finally {
+            if (writer != null) writer.close();
+        }
+
+        tasker.setJavaVariable("reactorConfig", cfgRoot);
+    }
 
     Object reactorObj = tasker.getJavaVariable("reactorInstance");
     boolean monitorActive = (reactorObj != null && reactorObj != void);

@@ -1,0 +1,59 @@
+import org.json.JSONObject;
+import org.json.JSONArray;
+import java.util.HashMap;
+
+void mergeGeminiRuntime(JSONObject incomingCfg, JSONObject currentCfg) {
+    JSONObject incomingSettings = incomingCfg.optJSONObject("settings");
+    if (incomingSettings == null) return;
+    JSONObject incomingGemini = incomingSettings.optJSONObject("gemini");
+    if (incomingGemini == null) return;
+
+    HashMap currentKeys = new HashMap();
+    JSONObject currentStates = new JSONObject();
+    String currentActiveId = "";
+
+    if (currentCfg != null) {
+        JSONObject currentSettings = currentCfg.optJSONObject("settings");
+        JSONObject currentGemini = currentSettings != null ? currentSettings.optJSONObject("gemini") : null;
+        if (currentGemini != null) {
+            JSONArray storedKeys = currentGemini.optJSONArray("keys");
+            int storedTotal = storedKeys != null ? storedKeys.length() : 0;
+            for (int i = 0; i < storedTotal; i++) {
+                JSONObject stored = storedKeys.optJSONObject(i);
+                if (stored != null) currentKeys.put(stored.optString("id", ""), stored);
+            }
+            JSONObject storedStates = currentGemini.optJSONObject("keyStates");
+            if (storedStates != null) currentStates = storedStates;
+            Object activeValue = currentGemini.opt("activeKeyId");
+            if (activeValue instanceof String) currentActiveId = (String) activeValue;
+        }
+    }
+
+    JSONObject mergedStates = new JSONObject();
+    boolean activeKept = false;
+    JSONArray incomingKeys = incomingGemini.optJSONArray("keys");
+    int incomingTotal = incomingKeys != null ? incomingKeys.length() : 0;
+    for (int i = 0; i < incomingTotal; i++) {
+        JSONObject key = incomingKeys.optJSONObject(i);
+        if (key == null) continue;
+        String id = key.optString("id", "");
+        JSONObject before = (JSONObject) currentKeys.get(id);
+        if (before == null) continue;
+
+        boolean sameSecret = before.optString("key", "").equals(key.optString("key", ""));
+        boolean reenabled = !before.optBoolean("enabled", true) && key.optBoolean("enabled", true);
+        if (!sameSecret || reenabled) continue;
+
+        JSONObject state = currentStates.optJSONObject(id);
+        if (state != null) mergedStates.put(id, state);
+        if (id.equals(currentActiveId)) activeKept = true;
+    }
+
+    incomingGemini.put("keyStates", mergedStates);
+    if (activeKept) {
+        incomingGemini.put("activeKeyId", currentActiveId);
+    } else {
+        incomingGemini.remove("activeKeyId");
+    }
+    incomingGemini.remove("apiKey");
+}

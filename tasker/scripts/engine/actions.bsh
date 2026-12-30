@@ -142,6 +142,7 @@ Object aiTranslateHandler() {
             void run() {
                 String resultText = null;
                 String failureReason = null;
+                String uiLanguage = reactorLanguage();
                 try {
                     try {
                         String text = inputText.trim();
@@ -159,25 +160,28 @@ Object aiTranslateHandler() {
                             failureReason = (String) callResult.get("failureReason");
                         }
                     } catch (Exception networkError) {
-                        failureReason = "Falha ao processar com IA (erro inesperado).";
+                        failureReason = reactorText(uiLanguage, actionType.equals("translate") ? "translate.unexpected" : "ai.unexpected", NO_ARGS);
                         tasker.log("Erro Reactor (" + actionType + "): " + networkError.toString());
                     }
 
                     String resultKey = actionType.equals("translate") ? "translate_result" : "ai_result";
                     finalCtx.put(resultKey, resultText != null ? resultText : "");
 
+                    boolean failed = (resultText == null || resultText.length() == 0) && failureReason != null;
                     String outputMode = finalCfg.optString("outputMode", "expose_variable");
                     if (outputMode.equals("replace_field")) {
                         if (resultText != null && resultText.length() > 0) {
                             setFieldTextAndMark(finalNode, resultText);
-                        } else if (failureReason != null) {
+                        } else if (failed) {
                             String originalInput = finalCtx.containsKey("input") ? (String) finalCtx.get("input") : "";
                             setFieldTextAndMark(finalNode, originalInput);
                             vibrateError();
-                            showSystemNotification(REACTOR_AI_ERROR_NOTIF_ID, "Reactor", failureReason);
                         } else {
                             clearLoadingIndicator(finalNode);
                         }
+                    }
+                    if (failed) {
+                        showSystemNotification(REACTOR_AI_ERROR_NOTIF_ID, "Reactor", failureReason);
                     }
                 } catch (Throwable unexpectedError) {
                     tasker.log("Reactor: erro inesperado no handler '" + actionType + "': " + unexpectedError.toString());
